@@ -52,6 +52,7 @@ const couponService = {
       description: coupon.description,
       discountType: coupon.discount_type,
       discountValue: coupon.discount_value,
+      maxDiscountAmount: coupon.max_discount_amount || null,
       discountAmount,
       newTotal: Math.max(0, subtotal - discountAmount),
     };

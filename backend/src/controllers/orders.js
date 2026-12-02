@@ -26,12 +26,23 @@ const createOrder = async (req, res, next) => {
       return badRequest(res, 'Shipping address is required');
     }
 
-    // Validate required address fields
+    // Validate and normalize required address fields
     const requiredFields = ['name', 'phone', 'line1', 'city', 'state', 'pincode'];
+    const cleanAddress = { ...shippingAddress };
     for (const field of requiredFields) {
-      if (!shippingAddress[field]) {
+      const val = typeof shippingAddress[field] === 'string' ? shippingAddress[field].trim() : String(shippingAddress[field] || '').trim();
+      if (!val) {
         return badRequest(res, `Shipping address missing: ${field}`);
       }
+      cleanAddress[field] = val;
+    }
+    if (cleanAddress.line2) cleanAddress.line2 = String(cleanAddress.line2).trim();
+    if (!/^\d{6}$/.test(cleanAddress.pincode)) {
+      return badRequest(res, 'Shipping address invalid: pincode must be 6 digits');
+    }
+    const cleanPhone = cleanAddress.phone.replace(/[\s\-()]/g, '');
+    if (!/^(?:\+?91)?[6-9]\d{9}$/.test(cleanPhone)) {
+      return badRequest(res, 'Shipping address invalid: please enter a valid 10-digit Indian mobile number');
     }
 
     // Fetch and validate product prices server-side
@@ -65,21 +76,24 @@ const createOrder = async (req, res, next) => {
         return badRequest(res, `Product not found: ${pid}`);
       }
 
+      const qty = Number(item.quantity ?? 1);
+      if (!Number.isInteger(qty) || qty < 1 || qty > 50) {
+        return badRequest(res, `Invalid quantity for product: ${product.name}`);
+      }
+
       // Check variant level stock if variant matrix exists
       if (Array.isArray(product.variants) && product.variants.length > 0) {
-        const stockCheck = inventoryService.checkVariantStock(product.id, item.size, item.color, item.quantity);
+        const stockCheck = inventoryService.checkVariantStock(product.id, item.size, item.color, qty);
         if (!stockCheck.available) {
           return badRequest(res, stockCheck.message);
         }
       } else {
-        const reqQty = Number(item.quantity || 1);
-        if (Number(product.stock) < reqQty) {
+        if (Number(product.stock) < qty) {
           return badRequest(res, `Only ${product.stock} left in stock for "${product.name}"`);
         }
       }
 
       const price = Number(product.price);
-      const qty = Number(item.quantity || 1);
       const lineTotal = parseFloat((price * qty).toFixed(2));
       subtotal += lineTotal;
 
@@ -119,12 +133,13 @@ const createOrder = async (req, res, next) => {
     const total = parseFloat(Math.max(0, subtotal - discount + shippingFee).toFixed(2));
 
     // Tax calculation breakdown
-    const taxBreakdown = taxService.calculateTax(orderItems, true, shippingAddress.state);
+    const taxBreakdown = taxService.calculateTax(orderItems, true, cleanAddress.state);
 
     // Create unique order reference
     const orderId = `TK-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
     // Handle Payment Provider creation
+    const amountInPaise = Math.round(total * 100);
     let paymentOrderData = null;
     if (paymentMethod.toLowerCase() === 'cod') {
       if (!STORE_SETTINGS.enable_cod) {
@@ -133,21 +148,27 @@ const createOrder = async (req, res, next) => {
       paymentOrderData = {
         provider: 'cod',
         orderId: `cod_${orderId}`,
+        amount: amountInPaise,
+        currency: 'INR',
         isSimulated: false,
       };
     } else {
+      if (amountInPaise < paymentService.MIN_AMOUNT_PAISE) {
+        return badRequest(res, 'Minimum payable amount is ₹1.00 (100 paise) for online payment.');
+      }
       paymentOrderData = await paymentService.createOrder({
-        amountInInr: total,
+        amountInPaise,
         receiptId: orderId,
-        isSimulated: isSimulated || !paymentService.isConfigured(),
+        currency: 'INR',
+        isSimulated: false,
       });
     }
 
     const orderRecord = {
       id: orderId,
-      user_id: req.user?.id || 'guest',
-      customer_email: req.user?.email || shippingAddress.email || 'customer@example.com',
-      customer_name: shippingAddress.name,
+      user_id: req.user?.id || null,
+      customer_email: req.user?.email || cleanAddress.email || null,
+      customer_name: cleanAddress.name,
       razorpay_order_id: paymentOrderData.orderId,
       status: paymentMethod.toLowerCase() === 'cod' ? 'processing' : 'payment_initiated',
       subtotal,
@@ -155,7 +176,7 @@ const createOrder = async (req, res, next) => {
       discount,
       coupon_code: appliedCoupon,
       total,
-      shipping_address: shippingAddress,
+      shipping_address: cleanAddress,
       payment_method: paymentMethod,
       tax_breakdown: taxBreakdown,
       order_items: orderItems,
@@ -166,12 +187,15 @@ const createOrder = async (req, res, next) => {
 
     // If COD, assign tracking right away & deduct stock
     if (paymentMethod.toLowerCase() === 'cod') {
-      orderRecord.tracking = shippingService.createShipment(orderId, shippingAddress);
+      orderRecord.tracking = shippingService.createShipment(orderId, cleanAddress);
       inventoryService.deductStock(orderItems);
       if (appliedCoupon) couponService.recordUsage(appliedCoupon);
 
-      // Trigger order confirmation email
-      emailService.sendOrderConfirmation(orderRecord, orderRecord.customer_email);
+      // Trigger order confirmation email (non-fatal)
+      if (orderRecord.customer_email) {
+        Promise.resolve(emailService.sendOrderConfirmation(orderRecord, orderRecord.customer_email))
+          .catch((e) => console.warn('Order confirmation email failed:', e.message));
+      }
     }
 
     // Persist to Supabase if client active
@@ -189,22 +213,27 @@ const createOrder = async (req, res, next) => {
             total,
             coupon_code: appliedCoupon || null,
             tax_breakdown: taxBreakdown,
-            shipping_address: shippingAddress,
+            shipping_address: cleanAddress,
             payment_method: paymentMethod,
           })
           .select()
           .single();
 
-        if (!oErr && dbOrder) {
+        if (oErr) {
+          console.warn('Supabase order insert failed, using in-memory record:', oErr.message);
+        } else if (dbOrder && dbOrder.id) {
           orderRecord.id = dbOrder.id;
           const isUuid = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-          await supabase.from('order_items').insert(
+          const itemInsertRes = await supabase.from('order_items').insert(
             orderItems.map((oi) => ({
               ...oi,
               order_id: dbOrder.id,
               product_id: isUuid(oi.product_id) ? oi.product_id : null
             }))
           );
+          if (itemInsertRes?.error) {
+            console.warn('Supabase order_items insert failed:', itemInsertRes.error.message);
+          }
         }
       } catch (e) {
         console.warn('Supabase order insert fallback to memory:', e.message);
@@ -216,11 +245,12 @@ const createOrder = async (req, res, next) => {
     return created(res, {
       orderId: orderRecord.id,
       order: orderRecord,
+      order_id: paymentOrderData.orderId,
       razorpayOrderId: paymentOrderData.orderId,
-      isSimulated: paymentOrderData.isSimulated,
-      amount: Math.round(total * 100),
-      currency: 'INR',
-      keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_simulated',
+      isSimulated: Boolean(paymentOrderData.isSimulated),
+      amount: paymentOrderData.amount || amountInPaise,
+      currency: paymentOrderData.currency || 'INR',
+      keyId: paymentOrderData.isSimulated ? 'rzp_test_simulated' : process.env.RAZORPAY_KEY_ID,
     });
   } catch (err) {
     next(err);
@@ -233,13 +263,15 @@ const createOrder = async (req, res, next) => {
  */
 const verifyPayment = async (req, res, next) => {
   try {
-    const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
+    const razorpayOrderId = req.body.razorpayOrderId || req.body.razorpay_order_id;
+    const razorpayPaymentId = req.body.razorpayPaymentId || req.body.razorpay_payment_id;
+    const razorpaySignature = req.body.razorpaySignature || req.body.razorpay_signature;
 
-    if (!razorpayOrderId || !razorpayPaymentId) {
-      return badRequest(res, 'Payment credentials missing');
+    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+      return badRequest(res, 'Missing required payment verification credentials');
     }
 
-    // Server-side verification
+    // Server-side HMAC-SHA256 verification
     const verification = paymentService.verifyPaymentSignature({
       orderId: razorpayOrderId,
       paymentId: razorpayPaymentId,
@@ -250,7 +282,7 @@ const verifyPayment = async (req, res, next) => {
       return badRequest(res, verification.message || 'Payment signature verification failed');
     }
 
-    // Find and update order
+    // Find matching order in memory or Supabase
     let order = localOrders.find((o) => o.razorpay_order_id === razorpayOrderId);
 
     if (!order && supabase) {
@@ -266,7 +298,22 @@ const verifyPayment = async (req, res, next) => {
       return notFound(res, 'Matching order could not be located');
     }
 
-    // Update order status to paid / processing
+    // Idempotency: return existing confirmed state without re-deducting stock or re-sending emails
+    const PAID_STATUSES = ['paid', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered'];
+    if (PAID_STATUSES.includes(order.status)) {
+      return success(res, {
+        verified: true,
+        alreadyVerified: true,
+        orderId: order.id,
+        order_id: razorpayOrderId,
+        payment_id: order.razorpay_payment_id || razorpayPaymentId,
+        status: order.status,
+        tracking: order.tracking || null,
+        message: 'Payment already verified.',
+      });
+    }
+
+    // Update order status to paid
     order.status = 'paid';
     order.razorpay_payment_id = razorpayPaymentId;
     order.razorpay_signature = razorpaySignature;
@@ -281,34 +328,49 @@ const verifyPayment = async (req, res, next) => {
       couponService.recordUsage(order.coupon_code);
     }
 
-    // Dispatch Order Confirmation Email
-    emailService.sendOrderConfirmation(order, order.customer_email);
+    // Dispatch Order Confirmation Email (non-fatal)
+    const recipientEmail = order.customer_email || order.shipping_address?.email || req.user?.email;
+    if (recipientEmail) {
+      Promise.resolve(emailService.sendOrderConfirmation(order, recipientEmail))
+        .catch((e) => console.warn('Order confirmation email failed:', e.message));
+    }
 
     if (supabase) {
-      await supabase
-        .from('orders')
-        .update({
-          status: 'paid',
-          razorpay_payment_id: razorpayPaymentId,
-          razorpay_signature: razorpaySignature,
-        })
-        .eq('id', order.id);
+      try {
+        const updateRes = await supabase
+          .from('orders')
+          .update({
+            status: 'paid',
+            razorpay_payment_id: razorpayPaymentId,
+            razorpay_signature: razorpaySignature,
+          })
+          .eq('id', order.id);
 
-      // Concurrency-safe atomic stock decrement in Supabase
-      const isUuid = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-      for (const item of (order.order_items || [])) {
-        const pid = item.product_id || item.productId;
-        if (pid && isUuid(pid)) {
-          await supabase.rpc('decrement_stock', {
-            p_product_id: pid,
-            p_quantity: Number(item.quantity || 1)
-          });
+        if (updateRes?.error) {
+          console.warn('Supabase order payment update failed:', updateRes.error.message);
         }
+
+        // Concurrency-safe atomic stock decrement in Supabase
+        const isUuid = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+        for (const item of (order.order_items || [])) {
+          const pid = item.product_id || item.productId;
+          if (pid && isUuid(pid)) {
+            await supabase.rpc('decrement_stock', {
+              p_product_id: pid,
+              p_quantity: Number(item.quantity || 1)
+            });
+          }
+        }
+      } catch (e) {
+        console.warn('Supabase order verify persistence fallback to memory:', e.message);
       }
     }
 
     return success(res, {
+      verified: true,
       orderId: order.id,
+      order_id: razorpayOrderId,
+      payment_id: razorpayPaymentId,
       status: order.status,
       tracking: order.tracking,
       message: 'Payment confirmed successfully. Wardrobe dispatch initiated.',

@@ -1,10 +1,19 @@
 import axios from 'axios';
 import { supabase } from './supabase';
 
+/**
+ * Normalize VITE_API_URL so setting either `https://api.example.com` or
+ * `https://api.example.com/api` resolves cleanly to `<origin>/api`.
+ */
+export function resolveApiBaseUrl(rawUrl = import.meta.env.VITE_API_URL) {
+  const cleaned = String(rawUrl || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '/api';
+  return cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
+}
+
 const api = axios.create({
-  // Same-origin '/api' by default so production works behind a proxy/rewrite
-  // (no CORS). Local dev/preview proxy `/api` → http://localhost:3001.
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  // Same-origin '/api' by default so proxy setups work, or full origin + '/api'.
+  baseURL: resolveApiBaseUrl(),
   timeout: 15000,
 });
 

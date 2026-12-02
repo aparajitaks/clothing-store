@@ -16,6 +16,7 @@ const validateCoupon = (req, res, next) => {
       ...result,
       discount_type: result.discountType === 'fixed' ? 'flat' : result.discountType,
       discount_value: result.discountValue,
+      max_discount_amount: result.maxDiscountAmount || null,
       discount_amount: result.discountAmount,
     };
 

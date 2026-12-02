@@ -18,7 +18,7 @@ services:
         value: production
       # CORS allowlist — frontend origin(s), comma-separated.
       - key: CLIENT_URL
-        value: https://teyacollections.com,https://www.teyacollections.com
+        value: https://teyacollections.com,https://www.teyacollections.com,https://teyacollectionss.onrender.com
       # ---- Secrets: set these in the Render dashboard ----
       - key: SUPABASE_URL
         sync: false

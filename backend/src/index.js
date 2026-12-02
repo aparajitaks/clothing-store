@@ -30,22 +30,29 @@ app.set('trust proxy', 1);
 // ─── Security ────────────────────────────────────────────────
 app.use(helmet());
 
-// CORS allowlist — CLIENT_URL can be a comma-separated list of origins.
-const ALLOWED_ORIGINS = (process.env.CLIENT_URL || 'https://teyacollections.com')
+// CORS allowlist — canonical production origins plus comma-separated CLIENT_URL overrides.
+const CANONICAL_PROD_ORIGINS = [
+  'https://teyacollections.com',
+  'https://www.teyacollections.com',
+  'https://teyacollectionss.onrender.com',
+];
+const CLIENT_ORIGINS = (process.env.CLIENT_URL || '')
   .split(',')
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
+const ALLOWED_ORIGINS = Array.from(new Set([...CANONICAL_PROD_ORIGINS, ...CLIENT_ORIGINS]));
 const DEV_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
-const IS_PROD = process.env.NODE_ENV === 'production';
 
 app.use(cors({
-  // CLIENT_URL may hold a comma-separated allowlist of production origins.
-  // Local dev origins (Vite dev 5173 / preview 4173) are also allowed outside production.
   origin(origin, callback) {
     if (!origin) return callback(null, true);
-    if (ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
-    if (!IS_PROD && DEV_ORIGINS.includes(origin)) return callback(null, true);
-    return callback(new Error(`Not allowed by CORS: ${origin}`));
+    const normalized = origin.replace(/\/+$/, '');
+    const isProd = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+    if (ALLOWED_ORIGINS.includes(normalized)) return callback(null, true);
+    if (!isProd && DEV_ORIGINS.includes(normalized)) return callback(null, true);
+    const corsErr = new Error(`Not allowed by CORS: ${origin}`);
+    corsErr.statusCode = 403;
+    return callback(corsErr);
   },
   credentials: true,
 }));

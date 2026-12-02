@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, Plus, Minus, ArrowRight, ShieldCheck, ShoppingBag, Tag, Loader2, X, CheckCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -6,6 +6,7 @@ import useCartStore from '../store/cartStore';
 import api from '../lib/axios';
 import SEO from '../components/SEO';
 import { buildSrcSet, handleImageError, CART_THUMB_SIZES } from '../utils/images';
+import { calculateCouponDiscount } from '../utils/currency';
 import './Cart.css';
 
 // GST rate for apparel (5% for items ≤ ₹1000, 12% above in India)
@@ -18,19 +19,28 @@ export default function CartPage() {
   const navigate = useNavigate();
 
   const [promoCode, setPromoCode] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState(null); // { code, discount_type, discount_value, discountAmount }
+  const [appliedCoupon, setAppliedCoupon] = useState(null); // { code, discount_type, discount_value, max_discount_amount, discountAmount }
   const [couponLoading, setCouponLoading] = useState(false);
+  const [storeSettings, setStoreSettings] = useState({
+    free_shipping_threshold: 999,
+    default_shipping_fee: 149,
+  });
+
+  useEffect(() => {
+    api.get('/settings').then((res) => {
+      const d = res.data?.data || res.data;
+      if (d?.free_shipping_threshold !== undefined) setStoreSettings(d);
+    }).catch(() => { /* use defaults */ });
+  }, []);
 
   const subtotal = getSubtotal();
-  const shipping = subtotal >= 999 || subtotal === 0 ? 0 : 150;
-
-  const discountAmount = appliedCoupon
-    ? appliedCoupon.discount_type === 'flat'
-      ? appliedCoupon.discount_value
-      : Math.round((subtotal * appliedCoupon.discount_value) / 100)
-    : 0;
+  const discountAmount = calculateCouponDiscount(appliedCoupon, subtotal);
 
   const taxableAmount = Math.max(0, subtotal - discountAmount);
+  const shipping =
+    taxableAmount >= storeSettings.free_shipping_threshold || subtotal === 0
+      ? 0
+      : storeSettings.default_shipping_fee;
   const gstRate = getGstRate(taxableAmount);
   const gstAmount = Math.round(taxableAmount * gstRate);
   // Prices already include GST (inclusive model common in India)
@@ -52,6 +62,7 @@ export default function CartPage() {
         code,
         discount_type: data.discount_type,
         discount_value: data.discount_value,
+        max_discount_amount: data.max_discount_amount || null,
         description: data.description,
         discountAmount: data.discount_amount || 0,
       });

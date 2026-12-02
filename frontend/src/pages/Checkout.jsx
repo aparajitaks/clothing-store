@@ -7,7 +7,35 @@ import useAuthStore from '../store/authStore';
 import api from '../lib/axios';
 import SEO from '../components/SEO';
 import { buildSrcSet, handleImageError, CART_THUMB_SIZES } from '../utils/images';
+import { calculateCouponDiscount } from '../utils/currency';
 import './Checkout.css';
+
+const RAZORPAY_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
+
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+
+    const existing = document.querySelector(`script[src="${RAZORPAY_SCRIPT_URL}"]`);
+    if (existing) {
+      // Wait briefly if already in DOM (e.g. still loading from index.html), else attach listeners
+      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      setTimeout(() => resolve(Boolean(window.Razorpay)), 3000);
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = RAZORPAY_SCRIPT_URL;
+    script.async = true;
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function CheckoutPage() {
   const { items, getSubtotal, clearCart } = useCartStore();
@@ -23,14 +51,14 @@ export default function CheckoutPage() {
 
   // Store settings (shipping threshold/fee from backend)
   const [storeSettings, setStoreSettings] = useState({
-    free_shipping_threshold: 2999,
+    free_shipping_threshold: 999,
     default_shipping_fee: 149,
   });
 
   useEffect(() => {
     api.get('/settings').then((res) => {
       const d = res.data?.data || res.data;
-      if (d?.free_shipping_threshold) setStoreSettings(d);
+      if (d?.free_shipping_threshold !== undefined) setStoreSettings(d);
     }).catch(() => { /* use defaults */ });
   }, []);
 
@@ -48,16 +76,14 @@ export default function CheckoutPage() {
   const [errorMsg, setErrorMsg] = useState(null);
 
   const subtotal = getSubtotal();
-  const shipping = subtotal >= storeSettings.free_shipping_threshold ? 0 : storeSettings.default_shipping_fee;
-
-  const discountAmount = appliedCoupon
-    ? appliedCoupon.discount_type === 'flat'
-      ? appliedCoupon.discount_value
-      : Math.round((subtotal * appliedCoupon.discount_value) / 100)
-    : 0;
+  const discountAmount = calculateCouponDiscount(appliedCoupon, subtotal);
+  const taxableAmount = Math.max(0, subtotal - discountAmount);
+  const shipping =
+    taxableAmount >= storeSettings.free_shipping_threshold || subtotal === 0
+      ? 0
+      : storeSettings.default_shipping_fee;
 
   // GST (inclusive) breakdown
-  const taxableAmount = Math.max(0, subtotal - discountAmount);
   const gstRate = taxableAmount <= 1000 ? 0.05 : 0.12;
   const gstInclusive = Math.round(taxableAmount - taxableAmount / (1 + gstRate));
   const total = Math.max(0, taxableAmount + shipping);
@@ -74,7 +100,13 @@ export default function CheckoutPage() {
     try {
       const res = await api.post('/coupons/validate', { code, subtotal });
       const data = res.data?.data || res.data;
-      setAppliedCoupon({ code, discount_type: data.discount_type, discount_value: data.discount_value, description: data.description });
+      setAppliedCoupon({
+        code,
+        discount_type: data.discount_type,
+        discount_value: data.discount_value,
+        max_discount_amount: data.max_discount_amount || null,
+        description: data.description,
+      });
       toast.success(`Coupon "${code}" applied!`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Invalid coupon code.');
@@ -90,8 +122,41 @@ export default function CheckoutPage() {
 
   const handlePayment = async (e) => {
     e.preventDefault();
+    if (loading) return;
     if (items.length === 0) {
       toast.error('Your bag is empty');
+      return;
+    }
+
+    const cleanAddress = {
+      name: shippingAddress.name.trim(),
+      phone: shippingAddress.phone.trim(),
+      line1: shippingAddress.line1.trim(),
+      line2: shippingAddress.line2.trim(),
+      city: shippingAddress.city.trim(),
+      state: shippingAddress.state.trim(),
+      pincode: shippingAddress.pincode.trim(),
+    };
+
+    if (!cleanAddress.name || !cleanAddress.line1 || !cleanAddress.city || !cleanAddress.state) {
+      const msg = 'Please complete all required delivery address fields.';
+      setErrorMsg(msg);
+      toast.error(msg);
+      return;
+    }
+
+    const normalizedPhone = cleanAddress.phone.replace(/[\s\-()]/g, '');
+    if (!/^(?:\+?91)?[6-9]\d{9}$/.test(normalizedPhone)) {
+      const msg = 'Please enter a valid 10-digit Indian mobile number.';
+      setErrorMsg(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!/^\d{6}$/.test(cleanAddress.pincode)) {
+      const msg = 'Please enter a valid 6-digit PIN code.';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
@@ -107,93 +172,144 @@ export default function CheckoutPage() {
           size: item.size || null,
           color: item.color || null,
         })),
-        shippingAddress,
+        shippingAddress: cleanAddress,
         couponCode: appliedCoupon?.code || null,
-        discountAmount,
+        paymentMethod: 'card',
       };
 
       // 2. Call backend order creation
       const res = await api.post('/orders/create', payload);
-      const { orderId, razorpayOrderId, amount, currency, keyId, isSimulated } = res.data.data;
+      const resData = res.data?.data || res.data;
+      const orderId = resData.orderId;
+      const rzpOrderId = resData.razorpayOrderId || resData.order_id;
+      const { amount, currency, keyId, isSimulated } = resData;
 
-      // 3. Check if Razorpay script is loaded and Key is real (not simulated backend mode)
-      const razorpayKey = keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
-      const isPlaceholderKey = !razorpayKey || razorpayKey.includes('xxxxxxxx');
+      // 3. Simulated checkout allowed ONLY when explicitly returned by dev backend
+      if (isSimulated === true) {
+        toast('Simulating Razorpay payment gateway (dev mode)...', { icon: '💳' });
 
-      if (isSimulated || isPlaceholderKey || !window.Razorpay) {
-        // Simulated checkout confirmation for test/dev environments without active Razorpay account
-        toast('Simulating Razorpay payment gateway approval...', { icon: '💳' });
-        
         setTimeout(async () => {
           try {
             await api.post('/orders/verify', {
               orderId,
-              razorpayOrderId: razorpayOrderId || 'order_simulated_' + Date.now(),
-              razorpayPaymentId: 'pay_simulated_' + Date.now(),
-              razorpaySignature: 'sig_simulated_demo_mode',
+              razorpay_order_id: rzpOrderId,
+              razorpay_payment_id: `pay_simulated_${Date.now()}`,
+              razorpay_signature: 'sig_simulated_demo_mode',
             });
-          } catch (e) {
-            console.warn('Simulated verification passed or mock handled:', e);
+            clearCart();
+            toast.success('Order placed successfully!');
+            navigate(`/order/confirm/${orderId}`);
+          } catch (simErr) {
+            const simMsg = simErr.response?.data?.message || 'Simulated payment verification failed.';
+            setErrorMsg(simMsg);
+            toast.error(simMsg);
+            setLoading(false);
           }
-          clearCart();
-          toast.success('Order placed successfully!');
-          navigate(`/order/confirm/${orderId}`);
-        }, 1500);
+        }, 1000);
         return;
       }
 
-      // 4. Standard Razorpay Checkout popup
+      // 4. Validate Razorpay public key & checkout.js script readiness
+      const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID || keyId;
+      if (!razorpayKey || razorpayKey.includes('xxxx') || !rzpOrderId) {
+        const msg = 'Payment gateway is temporarily unavailable. Please contact support.';
+        setErrorMsg(msg);
+        toast.error(msg);
+        setLoading(false);
+        return;
+      }
+
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded || !window.Razorpay) {
+        const msg = 'Unable to load Razorpay Checkout. Please check your internet connection or disable ad blockers and try again.';
+        setErrorMsg(msg);
+        toast.error(msg);
+        setLoading(false);
+        return;
+      }
+
+      // 5. Open Standard Razorpay Checkout Modal
+      const contactForRzp = normalizedPhone.startsWith('+91')
+        ? normalizedPhone
+        : normalizedPhone.length === 12 && normalizedPhone.startsWith('91')
+          ? `+${normalizedPhone}`
+          : normalizedPhone;
+
       const options = {
         key: razorpayKey,
         amount,
         currency: currency || 'INR',
-        name: 'Teya Collections',
-        description: 'Luxury Handcrafted Fashion Order',
-        order_id: razorpayOrderId,
+        name: 'TEYA COLLECTIONS',
+        description: `Order #${String(orderId).slice(0, 8).toUpperCase()}`,
+        order_id: rzpOrderId,
         prefill: {
-          name: shippingAddress.name,
-          email: user?.email,
-          contact: shippingAddress.phone,
+          name: cleanAddress.name,
+          email: user?.email || undefined,
+          contact: contactForRzp,
         },
         theme: {
           color: '#1A1A1A',
         },
         handler: async function (response) {
+          const verifyToastId = toast.loading('Verifying secure payment signature...');
           try {
-            toast.loading('Verifying secure payment signature...');
-            await api.post('/orders/verify', {
+            const verifyRes = await api.post('/orders/verify', {
               orderId,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
+
+            if (!verifyRes.data?.success) {
+              throw new Error(verifyRes.data?.message || 'Payment verification failed');
+            }
+
             clearCart();
-            toast.dismiss();
+            toast.dismiss(verifyToastId);
             toast.success('Payment verified successfully!');
             navigate(`/order/confirm/${orderId}`);
           } catch (verifyErr) {
-            toast.dismiss();
+            toast.dismiss(verifyToastId);
             console.error('Verification error:', verifyErr);
-            toast.error('Payment verification failed. Please contact concierge support.');
-            navigate(`/order/confirm/${orderId}?status=pending`);
+            const verifyMsg =
+              verifyErr.response?.data?.message ||
+              verifyErr.message ||
+              'Payment verification failed. Please contact concierge support.';
+            setErrorMsg(verifyMsg);
+            toast.error(verifyMsg);
+            setLoading(false);
           }
         },
         modal: {
           ondismiss: function () {
             setLoading(false);
-            toast('Payment window closed. Your order remains pending.', { icon: 'ℹ️' });
+            setErrorMsg('Payment was cancelled before completion. Click Pay Securely to try again.');
+            toast('Payment window closed. Your order was not charged.', { icon: 'ℹ️' });
           },
         },
       };
 
       const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', function (response) {
+        const errDesc =
+          response?.error?.description ||
+          response?.error?.reason ||
+          'Payment failed. Please retry or use another payment method.';
+        console.error('Razorpay payment.failed:', response?.error);
+        setErrorMsg(`Payment failed: ${errDesc}`);
+        toast.error(`Payment failed: ${errDesc}`);
+        setLoading(false);
+      });
       rzp.open();
+      // Keep loading=true while modal stays open; re-enabled on ondismiss/failure
     } catch (err) {
       console.error('Checkout error:', err);
       const msg = err.response?.data?.message || err.message || 'Unable to initiate order. Please try again.';
       setErrorMsg(msg);
       toast.error(msg);
-    } finally {
       setLoading(false);
     }
   };

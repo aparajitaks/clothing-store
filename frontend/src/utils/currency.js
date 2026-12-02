@@ -45,4 +45,19 @@ export const calcDiscountPercent = (originalPrice, salePrice) => {
   return Math.round(((orig - sale) / orig) * 100);
 };
 
+/**
+ * Compute capped coupon discount matching backend couponService calculation
+ */
+export const calculateCouponDiscount = (appliedCoupon, subtotal) => {
+  if (!appliedCoupon || subtotal <= 0) return 0;
+  if (appliedCoupon.discount_type === 'flat' || appliedCoupon.discount_type === 'fixed') {
+    return Math.min(Number(appliedCoupon.discount_value || 0), subtotal);
+  }
+  const raw = (subtotal * Number(appliedCoupon.discount_value || 0)) / 100;
+  const capped = appliedCoupon.max_discount_amount
+    ? Math.min(raw, Number(appliedCoupon.max_discount_amount))
+    : raw;
+  return Math.round(capped * 100) / 100;
+};
+
 export default formatCurrency;
