@@ -139,7 +139,7 @@ const getProducts = async (req, res, next) => {
         let query = supabase
           .from('products')
           .select(`
-            id, name, slug, price, compare_price, images, sizes, colors, stock, is_featured, material, category_id,
+            id, name, slug, description, price, compare_price, discount_percent, images, video, video_poster, sizes, colors, variants, stock, is_featured, is_active, material, category_id, collection_id,
             categories(id, name, slug)
           `, { count: 'exact' })
           .eq('is_active', true)
@@ -167,6 +167,10 @@ const getProducts = async (req, res, next) => {
           }
         }
 
+        if (collection) {
+          const seedCol = SEED_COLLECTIONS.find((c) => c.slug === collection || c.id === collection);
+          query = query.eq('collection_id', seedCol?.id || collection);
+        }
         if (featured === 'true') query = query.eq('is_featured', true);
         if (search) query = query.ilike('name', `%${search}%`);
         if (minPrice) query = query.gte('price', parseFloat(minPrice));
@@ -283,7 +287,7 @@ const getFeaturedProducts = async (req, res, next) => {
       try {
         const { data, error } = await supabase
           .from('products')
-          .select('id, name, slug, price, compare_price, images, sizes, colors, stock, categories(id, name, slug)')
+          .select('id, name, slug, price, compare_price, discount_percent, images, video, video_poster, sizes, colors, variants, stock, category_id, collection_id, categories(id, name, slug)')
           .eq('is_active', true)
           .eq('is_featured', true)
           .limit(8);

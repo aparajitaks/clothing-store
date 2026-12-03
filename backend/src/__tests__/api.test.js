@@ -528,6 +528,16 @@ describe('Inventory Service Unit Tests', () => {
     expect(result.message).toMatch(/not found/i);
   });
 
+  test('Supabase product object with UUID works cleanly in checkVariantStock', () => {
+    const dbProduct = {
+      id: '99999999-0000-0000-0000-000000000001',
+      name: 'DB Silk Kurta',
+      variants: [{ size: 'L', color: 'Red', sku: 'DB-RED-L', stock: 4 }],
+    };
+    expect(inventoryService.checkVariantStock(dbProduct, 'L', 'Red', 2).available).toBe(true);
+    expect(inventoryService.checkVariantStock(dbProduct, 'L', 'Red', 5).available).toBe(false);
+  });
+
   test('deductStock cannot produce negative stock', () => {
     const products = inventoryService.getProducts();
     if (!products.length) return;

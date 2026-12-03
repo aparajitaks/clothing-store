@@ -13,8 +13,11 @@ const inventoryService = {
   /**
    * Check if requested item quantity is available for the given variant
    */
-  checkVariantStock: (productId, size, color, quantity = 1) => {
-    const product = inMemoryProducts.find((p) => p.id === productId || p.slug === productId);
+  checkVariantStock: (productOrId, size, color, quantity = 1) => {
+    const product =
+      productOrId && typeof productOrId === 'object'
+        ? productOrId
+        : inMemoryProducts.find((p) => p.id === productOrId || p.slug === productOrId);
     if (!product) {
       return { available: false, message: 'Product not found', currentStock: 0 };
     }

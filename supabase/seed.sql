@@ -11,8 +11,9 @@ insert into public.categories (id, name, slug, description, image_url, sort_orde
   ('11111111-0000-0000-0000-000000000005', 'Cotton & Linen', 'cotton-linen-kurtas', 'Breathable everyday cotton and linen silhouettes for all-day comfort.', '/products/botanical-printed-pink-kurta-set/front.jpg', 4, true),
   ('11111111-0000-0000-0000-000000000006', 'Artisan Prints', 'printed-kurtas', 'Hand-block, kalamkari, bandhani, and phulkari printed kurtas.', '/products/fuchsia-floral-block-print-kurta-set/front.jpg', 5, true),
   ('11111111-0000-0000-0000-000000000002', 'Embroidered Kurtas', 'embroidered-kurtas', 'Archived category (merged into Kurta Sets & Festive Wear)', '/products/rust-embroidered-kurta-set/right.jpg', 99, false)
-on conflict (slug) do update set
+on conflict (id) do update set
   name = excluded.name,
+  slug = excluded.slug,
   description = excluded.description,
   image_url = excluded.image_url,
   sort_order = excluded.sort_order,
@@ -233,6 +234,7 @@ on conflict (slug) do update set
   variants = excluded.variants,
   stock = excluded.stock,
   is_featured = excluded.is_featured,
+  is_active = excluded.is_active,
   material = excluded.material,
   care_instructions = excluded.care_instructions,
   fabric = excluded.fabric,

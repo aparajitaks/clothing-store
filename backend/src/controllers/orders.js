@@ -64,7 +64,7 @@ const createOrder = async (req, res, next) => {
             query = query.eq('slug', pid);
           }
           const { data: dbProd } = await query.single();
-          if (dbProd) {
+          if (dbProd && dbProd.id && dbProd.price !== undefined) {
             product = dbProd;
           }
         } catch (e) {
@@ -83,7 +83,7 @@ const createOrder = async (req, res, next) => {
 
       // Check variant level stock if variant matrix exists
       if (Array.isArray(product.variants) && product.variants.length > 0) {
-        const stockCheck = inventoryService.checkVariantStock(product.id, item.size, item.color, qty);
+        const stockCheck = inventoryService.checkVariantStock(product, item.size, item.color, qty);
         if (!stockCheck.available) {
           return badRequest(res, stockCheck.message);
         }
