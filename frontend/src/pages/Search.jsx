@@ -3,9 +3,19 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ProductCard from '../components/ProductCard';
+import SEO from '../components/SEO';
 import api from '../lib/axios';
 import analytics from '../utils/analytics';
+import { DEFAULT_PRODUCTS } from '../data/products';
 import './Search.css';
+
+function localSearchProducts(q) {
+  const clean = q.trim().toLowerCase();
+  return DEFAULT_PRODUCTS.filter((p) => {
+    const hay = `${p.name || ''} ${p.description || ''} ${p.material || ''} ${p.categories?.name || ''}`.toLowerCase();
+    return hay.includes(clean);
+  });
+}
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -23,16 +33,42 @@ export default function SearchPage() {
       return;
     }
 
-    setLoading(true);
+    let isMounted = true;
+    const localMatches = localSearchProducts(query);
+    setResults(localMatches);
+    setLoading(localMatches.length === 0);
     setSearched(true);
-    api.get(`/products?search=${encodeURIComponent(query)}&limit=24`)
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+    api.get(`/products?search=${encodeURIComponent(query)}&limit=24`, { signal: controller.signal })
       .then((res) => {
+        clearTimeout(timeoutId);
         const prods = res.data?.data?.products || [];
-        setResults(prods);
-        analytics.trackSearch(query, prods.length);
+        if (isMounted && prods.length > 0) {
+          setResults(prods);
+          analytics.trackSearch(query, prods.length);
+        } else if (isMounted) {
+          analytics.trackSearch(query, localMatches.length);
+        }
       })
-      .catch(() => setResults([]))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        clearTimeout(timeoutId);
+        if (isMounted) {
+          setResults(localMatches);
+          analytics.trackSearch(query, localMatches.length);
+        }
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [query]);
 
   const handleSubmit = (e) => {
@@ -42,6 +78,8 @@ export default function SearchPage() {
   };
 
   return (
+    <>
+      <SEO title={query ? `Search: ${query}` : 'Search'} canonical="/search" noIndex />
     <div className="search-page">
       <div className="search-page__hero container">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
@@ -110,5 +148,6 @@ export default function SearchPage() {
         )}
       </div>
     </div>
+    </>
   );
 }

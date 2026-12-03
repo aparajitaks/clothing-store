@@ -91,7 +91,7 @@ export default function OrdersPage() {
                   <span className={`status-pill status-${order.status}`}>
                     {order.status?.replace('_', ' ').toUpperCase()}
                   </span>
-                  <Link to={`/order/confirm/${order.id}`} className="view-order-link">
+                  <Link to={`/orders/${order.id}`} className="view-order-link">
                     View Details <ChevronRight size={16} />
                   </Link>
                 </div>

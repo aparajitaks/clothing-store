@@ -8,9 +8,12 @@ const useUIStore = create((set) => ({
 
   authOpen: false,
   authMode: 'login', // 'login' | 'register'
-  openAuth: (mode = 'login') => set({ authOpen: true, authMode: mode }),
+  openAuth: (mode) => set({
+    authOpen: true,
+    authMode: mode === 'register' ? 'register' : 'login',
+  }),
   closeAuth: () => set({ authOpen: false }),
-  setAuthMode: (mode) => set({ authMode: mode }),
+  setAuthMode: (mode) => set({ authMode: mode === 'register' ? 'register' : 'login' }),
 
   searchOpen: false,
   openSearch: () => set({ searchOpen: true }),

@@ -99,7 +99,7 @@ export default function Navbar() {
                 <User size={19} />
               </Link>
             ) : (
-              <button className="navbar__icon-btn" onClick={openAuth} aria-label="Sign in">
+              <button className="navbar__icon-btn" onClick={() => openAuth('login')} aria-label="Sign in">
                 <User size={19} />
               </button>
             )}
@@ -191,7 +191,7 @@ export default function Navbar() {
                   <Link to="/wishlist" className="mobile-menu__link">Wishlist</Link>
                 </>
               ) : (
-                <button className="mobile-menu__link" onClick={() => { openAuth(); setMobileOpen(false); }}>
+                <button className="mobile-menu__link" onClick={() => { openAuth('login'); setMobileOpen(false); }}>
                   Sign In / Register
                 </button>
               )}

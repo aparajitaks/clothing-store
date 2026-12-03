@@ -57,7 +57,7 @@ const FAQ_ITEMS = [
       },
       {
         q: 'What is the free shipping threshold?',
-        a: 'Enjoy complimentary shipping on all orders above ₹999. A flat ₹99 shipping fee applies to orders below this amount.',
+        a: 'Enjoy complimentary shipping on all orders above ₹999. A flat ₹149 shipping fee applies to orders below this amount.',
       },
       {
         q: 'How can I track my order?',

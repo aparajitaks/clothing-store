@@ -10,10 +10,16 @@ const STATUS_OPTIONS = [
   'pending',
   'payment_initiated',
   'paid',
+  'payment_failed',
   'processing',
+  'packed',
   'shipped',
+  'out_for_delivery',
   'delivered',
   'cancelled',
+  'return_requested',
+  'returned',
+  'refunded',
 ];
 
 export default function AdminOrders() {
@@ -146,12 +152,19 @@ export default function AdminOrders() {
                       onChange={(e) => handleStatusChange(ord.id, e.target.value)}
                       className={`status-select status-${ord.status}`}
                     >
+                      <option value="pending">Pending</option>
                       <option value="payment_initiated">Payment Initiated</option>
                       <option value="paid">Paid</option>
+                      <option value="payment_failed">Payment Failed</option>
                       <option value="processing">Processing</option>
+                      <option value="packed">Packed</option>
                       <option value="shipped">Shipped</option>
+                      <option value="out_for_delivery">Out for Delivery</option>
                       <option value="delivered">Delivered</option>
                       <option value="cancelled">Cancelled</option>
+                      <option value="return_requested">Return Requested</option>
+                      <option value="returned">Returned</option>
+                      <option value="refunded">Refunded</option>
                     </select>
                   </td>
                   <td>

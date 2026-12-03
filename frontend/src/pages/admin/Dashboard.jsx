@@ -7,10 +7,10 @@ import './Admin.css';
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState({
-    totalRevenue: 148500,
-    totalOrders: 18,
-    totalProducts: 24,
-    lowStock: 3,
+    totalRevenue: 0,
+    totalOrders: 0,
+    totalProducts: 0,
+    lowStock: 0,
     recentOrders: [],
   });
   const [loading, setLoading] = useState(true);
@@ -19,8 +19,15 @@ export default function AdminDashboard() {
     async function loadStats() {
       try {
         const res = await api.get('/admin/dashboard');
-        if (res.data?.data) {
-          setStats(res.data.data);
+        const d = res.data?.data;
+        if (d) {
+          setStats({
+            totalRevenue: Number(d.totalRevenue || 0),
+            totalOrders: Number(d.totalOrders || 0),
+            totalProducts: Number(d.totalProducts || 0),
+            lowStock: Array.isArray(d.lowStockProducts) ? d.lowStockProducts.length : Number(d.lowStock || 0),
+            recentOrders: Array.isArray(d.recentOrders) ? d.recentOrders : [],
+          });
           return;
         }
 
@@ -33,20 +40,28 @@ export default function AdminDashboard() {
 
         const { count: prodCount } = await supabase
           .from('products')
-          .select('*', { count: 'exact', head: true });
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true);
+
+        const { count: lowStockCount } = await supabase
+          .from('products')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true)
+          .lt('stock', 10);
 
         if (orders) {
-          const rev = orders.reduce((sum, o) => sum + (o.status === 'paid' ? Number(o.total) : 0), 0);
+          const paidStatuses = ['paid', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered'];
+          const rev = orders.reduce((sum, o) => sum + (paidStatuses.includes(o.status) ? Number(o.total || 0) : 0), 0);
           setStats({
-            totalRevenue: rev || 148500,
-            totalOrders: orders.length || 18,
-            totalProducts: prodCount || 24,
-            lowStock: 3,
+            totalRevenue: rev,
+            totalOrders: orders.length,
+            totalProducts: prodCount || 0,
+            lowStock: lowStockCount || 0,
             recentOrders: orders,
           });
         }
       } catch (err) {
-        console.warn('Admin stats fallback:', err);
+        console.warn('Admin stats error:', err);
       } finally {
         setLoading(false);
       }
@@ -71,8 +86,8 @@ export default function AdminDashboard() {
           </div>
           <div>
             <span className="stat-label">Net Settled Revenue</span>
-            <h3 className="stat-value">₹{stats.totalRevenue.toLocaleString('en-IN')}</h3>
-            <span className="stat-hint text-success">+18.4% this month</span>
+            <h3 className="stat-value">₹{Number(stats.totalRevenue || 0).toLocaleString('en-IN')}</h3>
+            <span className="stat-hint">{loading ? 'Syncing telemetry...' : 'Paid & fulfilled orders'}</span>
           </div>
         </div>
 

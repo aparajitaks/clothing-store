@@ -2,16 +2,35 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ShieldCheck, Truck, RefreshCw, Award } from 'lucide-react';
 import toast from 'react-hot-toast';
+import api from '../lib/axios';
 import './Footer.css';
 
 export default function Footer() {
   const [email, setEmail] = useState('');
+  const [subscribing, setSubscribing] = useState(false);
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
-    if (!email) return;
-    toast.success('You\'re on the list. Welcome to the Teya circle.');
-    setEmail('');
+    const cleaned = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      toast.error('Please enter a valid email address.');
+      return;
+    }
+    setSubscribing(true);
+    try {
+      await api.post('/contact', {
+        name: 'Newsletter Subscriber',
+        email: cleaned,
+        subject: 'Newsletter Signup',
+        message: 'Subscribed to The Teya Journal newsletter from storefront footer.',
+      });
+      toast.success('You\'re on the list. Welcome to the Teya circle.');
+      setEmail('');
+    } catch {
+      toast.error('Unable to subscribe right now. Please try again shortly.');
+    } finally {
+      setSubscribing(false);
+    }
   };
 
   return (
@@ -114,7 +133,7 @@ export default function Footer() {
               required
               className="footer__input"
             />
-            <button type="submit" className="footer__submit" aria-label="Subscribe">
+            <button type="submit" className="footer__submit" aria-label="Subscribe" disabled={subscribing}>
               <ArrowRight size={18} />
             </button>
           </form>

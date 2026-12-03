@@ -122,8 +122,8 @@ export default function CategoryPage() {
       <SEO
         title={meta?.title || 'Category'}
         description={meta?.desc || 'Discover artisanal garments curated for modern wardrobes.'}
-        canonical={meta?.slug ? `/category/${meta.slug}` : '/category'}
-        image={`${process.env.PUBLIC_URL}/og-image.png`}
+        canonical={slug ? `/category/${slug}` : '/shop'}
+        image="/og-image.png"
         type="website"
       />
 

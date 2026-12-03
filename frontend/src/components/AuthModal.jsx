@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -8,7 +9,9 @@ import './AuthModal.css';
 
 export default function AuthModal() {
   const { authOpen, authMode, closeAuth, setAuthMode } = useUIStore();
-  const { signIn, signUp, signUpWithPassword } = useAuthStore();
+  const { signIn, signUpWithPassword } = useAuthStore();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,18 +25,22 @@ export default function AuthModal() {
 
     try {
       if (authMode === 'login') {
-        await signIn(email, password);
+        await signIn(email.trim(), password);
         toast.success('Welcome back to Teya Collections!');
         closeAuth();
+        const redirectTo = location.state?.from?.pathname;
+        if (redirectTo && redirectTo !== '/') {
+          navigate(redirectTo, { replace: true });
+        }
       } else {
         // Email sign-up with validation
-        if (!email || !password || !fullName) {
+        if (!email.trim() || !password || !fullName.trim()) {
           throw new Error('Please fill in all required fields');
         }
         if (password !== confirmPassword) {
           throw new Error('Passwords do not match');
         }
-        await signUpWithPassword(email, password, fullName);
+        await signUpWithPassword(email.trim(), password, fullName.trim());
         toast.success('We\'ve sent a verification link to your email. Please verify to continue.');
         setAuthMode('login');
       }
@@ -44,9 +51,10 @@ export default function AuthModal() {
       const msg = err.message || '';
       let friendlyMsg = 'Authentication failed. Please try again.';
 
-      if (msg === 'Failed to fetch' || msg.includes('Network') || msg.includes('CORS') || !err.response && !msg) {
+      if (msg === 'Failed to fetch' || msg.includes('Network') || msg.includes('CORS') || (!err.response && !msg)) {
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://teyacollections.com';
         friendlyMsg =
-          'Network error (CORS). In Supabase Dashboard → Authentication → URL Configuration → Redirect URLs, add: http://localhost:5173  (and confirm your project URL/anon key are valid in frontend/.env).';
+          `Network error (CORS). In Supabase Dashboard → Authentication → URL Configuration → Redirect URLs, add: ${origin}`;
       } else if (msg.includes('Email not confirmed')) {
         friendlyMsg = 'Please check your inbox and confirm your email before signing in.';
       } else if (msg.includes('Invalid login credentials') || msg.includes('email') || msg.includes('not found')) {
@@ -113,23 +121,25 @@ export default function AuthModal() {
             {/* Form */}
             <form onSubmit={handleSubmit} className="auth-modal__form" noValidate={false}>
 
-              {/* Full Name */}
-              <div className="auth-field">
-                <label className="auth-field__label" htmlFor="auth-fullname">Full Name</label>
-                <div className="auth-input-wrapper">
-                  <User size={16} className="auth-input-icon" aria-hidden="true" />
-                  <input
-                    id="auth-fullname"
-                    className="auth-input"
-                    type="text"
-                    placeholder="Sabina Sharma"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                    autoComplete="name"
-                  />
+              {/* Full Name (Registration only) */}
+              {authMode === 'register' && (
+                <div className="auth-field">
+                  <label className="auth-field__label" htmlFor="auth-fullname">Full Name</label>
+                  <div className="auth-input-wrapper">
+                    <User size={16} className="auth-input-icon" aria-hidden="true" />
+                    <input
+                      id="auth-fullname"
+                      className="auth-input"
+                      type="text"
+                      placeholder="Sabina Sharma"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      required
+                      autoComplete="name"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Email */}
               <div className="auth-field">
@@ -162,28 +172,31 @@ export default function AuthModal() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    minLength={8}
-                    autoComplete="new-password"
+                    minLength={authMode === 'register' ? 8 : undefined}
+                    autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
                   />
                 </div>
               </div>
 
-              {/* Confirm Password */}
-              <div className="auth-field">
-                <label className="auth-field__label" htmlFor="auth-confirm-password">Confirm Password</label>
-                <div className="auth-input-wrapper">
-                  <Lock size={16} className="auth-input-icon" aria-hidden="true" />
-                  <input
-                    id="auth-confirm-password"
-                    className="auth-input"
-                    type="password"
-                    placeholder="••••••••••••••••"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                  />
+              {/* Confirm Password (Registration only) */}
+              {authMode === 'register' && (
+                <div className="auth-field">
+                  <label className="auth-field__label" htmlFor="auth-confirm-password">Confirm Password</label>
+                  <div className="auth-input-wrapper">
+                    <Lock size={16} className="auth-input-icon" aria-hidden="true" />
+                    <input
+                      id="auth-confirm-password"
+                      className="auth-input"
+                      type="password"
+                      placeholder="••••••••••••••••"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                      autoComplete="new-password"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Submit */}
               <button
