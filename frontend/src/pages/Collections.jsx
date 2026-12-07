@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import api from '../lib/axios';
-import { DEFAULT_COLLECTIONS } from '../data/products';
+import { DEFAULT_COLLECTIONS, BUDGET_COLLECTIONS } from '../data/products';
 import SEO from '../components/SEO';
 import { buildSrcSet, handleImageError, COLLECTION_SIZES } from '../utils/images';
 import './Collections.css';
@@ -17,8 +17,11 @@ export default function CollectionsPage() {
     api.get('/products/collections')
       .then((res) => {
         const data = res.data?.data;
-        if (Array.isArray(data) && data.length > 0) {
-          setCollections(data);
+        const editorialOnly = Array.isArray(data)
+          ? data.filter((c) => typeof c.max_price !== 'number')
+          : [];
+        if (editorialOnly.length > 0) {
+          setCollections(editorialOnly);
         }
       })
       .catch(() => {})
@@ -119,6 +122,36 @@ export default function CollectionsPage() {
           </div>
         </section>
       )}
+      {/* Gift Collections by Budget */}
+      <section className="collections-budget-section container">
+        <div className="collections-budget-head">
+          <div>
+            <p className="col-editorial__eyebrow">Secret Santa &amp; Gifting</p>
+            <h2>Gift Collections by Budget</h2>
+          </div>
+          <Link to="/gifts" className="btn-outline">
+            Explore E-Gift Cards &amp; Guides
+          </Link>
+        </div>
+
+        <div className="collections-budget-grid">
+          {BUDGET_COLLECTIONS.map((col) => (
+            <Link key={col.id} to={`/collections/${col.slug}`} className="collections-budget-card">
+              <div className="collections-budget-card__img">
+                <img src={col.image_url} alt={col.name} loading="lazy" />
+                <span className="collections-budget-card__pill">
+                  Under ₹{col.max_price.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="collections-budget-card__body">
+                <h3>{col.name}</h3>
+                <p>{col.tagline}</p>
+                <span className="collections-budget-card__cta">Shop Budget Edit →</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,24 +1,42 @@
+import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import useCartStore from '../store/cartStore';
 import useUIStore from '../store/uiStore';
+import SecretSantaProgress from './SecretSantaProgress';
 import { buildSrcSet, handleImageError, CART_THUMB_SIZES } from '../utils/images';
+import { buildSecretSantaAutoCoupon, computeCartPricing } from '../utils/couponHelper';
 import './CartDrawer.css';
 
 export default function CartDrawer() {
   const { cartOpen, closeCart } = useUIStore();
-  const { items, updateQuantity, removeItem, getSubtotal } = useCartStore();
+  const { items, updateQuantity, removeItem, appliedCoupon, setCoupon, syncAutoCoupon } = useCartStore();
   const navigate = useNavigate();
 
-  const subtotal = getSubtotal();
-  const freeShippingThreshold = 999;
-  const progress = Math.min(100, (subtotal / freeShippingThreshold) * 100);
-  const remaining = Math.max(0, freeShippingThreshold - subtotal);
+  useEffect(() => {
+    syncAutoCoupon();
+  }, [syncAutoCoupon, items.length]);
+
+  const {
+    subtotal,
+    garmentSubtotal,
+    giftCardSubtotal,
+    isDigitalOnly,
+    discountAmount,
+    total,
+    freeShippingThreshold,
+    remainingForFreeShipping,
+  } = computeCartPricing(items, appliedCoupon);
+
+  const remaining = remainingForFreeShipping;
+  const progress = isDigitalOnly
+    ? 100
+    : Math.min(100, (Math.max(0, subtotal - discountAmount) / freeShippingThreshold) * 100);
 
   const handleCheckout = () => {
     closeCart();
-    navigate('/checkout');
+    navigate('/checkout', { state: { appliedCoupon, discountAmount } });
   };
 
   return (
@@ -144,11 +162,35 @@ export default function CartDrawer() {
             {/* Footer */}
             {items.length > 0 && (
               <div className="cart-drawer__footer">
+                <SecretSantaProgress
+                  compact
+                  showEarlyBirdHint={false}
+                  garmentSubtotal={garmentSubtotal}
+                  giftCardSubtotal={giftCardSubtotal}
+                  appliedCoupon={appliedCoupon}
+                  onApplySecretSanta={() => setCoupon(buildSecretSantaAutoCoupon())}
+                />
                 <div className="cart-drawer__subtotal">
                   <span>Subtotal</span>
                   <span>₹{subtotal.toLocaleString('en-IN')}</span>
                 </div>
-                <p className="cart-drawer__taxes">Shipping & taxes calculated at checkout</p>
+                {discountAmount > 0 && (
+                  <div className="cart-drawer__discount">
+                    <span>{appliedCoupon?.code || 'Discount'}</span>
+                    <span>−₹{discountAmount.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                {discountAmount > 0 && (
+                  <div className="cart-drawer__subtotal">
+                    <span>Estimated Total</span>
+                    <span>₹{total.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                <p className="cart-drawer__taxes">
+                  {isDigitalOnly
+                    ? 'Instant digital delivery • Zero shipping fee'
+                    : 'Shipping & taxes calculated at checkout'}
+                </p>
                 <div className="cart-drawer__actions">
                   <button onClick={handleCheckout} className="btn-primary btn-block">
                     Proceed to Checkout <ArrowRight size={18} />

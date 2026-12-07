@@ -4,7 +4,7 @@
  * pre-checkout availability checks, and post-payment inventory deductions.
  */
 
-const { SEED_PRODUCTS } = require('../data/seedData');
+const { SEED_PRODUCTS, GIFT_CARDS } = require('../data/seedData');
 
 // Local in-memory store of products with variant matrices for dev/fallback mode
 const inMemoryProducts = JSON.parse(JSON.stringify(SEED_PRODUCTS));
@@ -122,7 +122,9 @@ const inventoryService = {
   },
 
   getProducts: () => inMemoryProducts,
-  getProductBySlug: (slug) => inMemoryProducts.find((p) => p.slug === slug || p.id === slug),
+  getProductBySlug: (slug) =>
+    inMemoryProducts.find((p) => p.slug === slug || p.id === slug) ||
+    GIFT_CARDS.find((g) => g.slug === slug || g.id === slug),
 };
 
 module.exports = inventoryService;

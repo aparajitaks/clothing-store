@@ -22,6 +22,7 @@ import OrderDetailPage      from './pages/OrderDetail';
 import AccountPage          from './pages/Account';
 import CollectionsPage      from './pages/Collections';
 import CollectionDetailPage from './pages/CollectionDetail';
+import GiftsPage            from './pages/Gifts';
 import SearchPage           from './pages/Search';
 import WishlistPage         from './pages/Wishlist';
 import AboutPage            from './pages/About';
@@ -65,6 +66,7 @@ function App() {
           <Route path="/search"               element={<SearchPage />} />
           <Route path="/collections"          element={<CollectionsPage />} />
           <Route path="/collections/:slug"    element={<CollectionDetailPage />} />
+          <Route path="/gifts"                element={<GiftsPage />} />
           <Route path="/category/:slug"       element={<CategoryPage />} />
           <Route path="/product/:slug"        element={<ProductPage />} />
           <Route path="/cart"                 element={<CartPage />} />

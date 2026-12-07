@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const supabase = require('../config/db');
+const { fulfillConfirmedOrder } = require('../services/orderFulfillmentService');
 
 function verifyWebhookSignature(rawBody, signature, webhookSecret) {
   if (!rawBody || !signature || !webhookSecret) return false;
@@ -116,7 +117,7 @@ async function handlePaymentCaptured(event) {
 
   const { data: order, error: orderErr } = await supabase
     .from('orders')
-    .select('id, status, order_items(*)')
+    .select('*, order_items(*)')
     .eq('razorpay_order_id', razorpayOrderId)
     .single();
 
@@ -186,6 +187,20 @@ async function handlePaymentCaptured(event) {
       }
     }
   }
+
+  // Issue passes, gift cards, tracking, coupon usage record & confirmation email idempotently
+  await fulfillConfirmedOrder(
+    {
+      ...order,
+      customer_email: order.shipping_address?.email || payment.email || null,
+    },
+    {
+      supabase,
+      paymentDetails: { razorpayPaymentId },
+      targetStatus: 'paid',
+      deductInventory: false,
+    }
+  );
 
   console.log(`✅ Order ${order.id} marked as PAID via webhook`);
 }

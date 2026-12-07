@@ -37,8 +37,9 @@ const paymentService = {
    * @param {string} params.receiptId - internal order reference
    * @param {string} [params.currency='INR']
    * @param {boolean} [params.isSimulated=false]
+   * @param {Object} [params.notes=null]
    */
-  createOrder: async ({ amountInInr, amountInPaise, receiptId, currency = 'INR', isSimulated = false }) => {
+  createOrder: async ({ amountInInr, amountInPaise, receiptId, currency = 'INR', isSimulated = false, notes = null }) => {
     const paise =
       amountInPaise !== undefined && amountInPaise !== null
         ? Math.round(Number(amountInPaise))
@@ -63,12 +64,21 @@ const paymentService = {
       }
 
       try {
-        const rzpOrder = await client.orders.create({
+        const orderPayload = {
           amount: paise,
           currency: String(currency || 'INR').toUpperCase(),
           receipt: String(receiptId || `rcpt_${Date.now()}`).slice(0, 40),
           payment_capture: 1,
-        });
+        };
+        if (notes && typeof notes === 'object' && Object.keys(notes).length > 0) {
+          orderPayload.notes = Object.fromEntries(
+            Object.entries(notes)
+              .filter(([, v]) => v !== undefined && v !== null && v !== '')
+              .map(([k, v]) => [String(k).slice(0, 32), String(v).slice(0, 255)])
+          );
+        }
+
+        const rzpOrder = await client.orders.create(orderPayload);
 
         return {
           provider: 'razorpay',

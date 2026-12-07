@@ -1,109 +1,240 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { ArrowRight, BookOpen, ChevronRight, Sparkles } from 'lucide-react';
+import toast from 'react-hot-toast';
 import ProductCard from '../components/ProductCard';
+import GiftCardTile from '../components/GiftCardTile';
+import SecretSantaProgress from '../components/SecretSantaProgress';
+import SEO from '../components/SEO';
 import api from '../lib/axios';
-import { DEFAULT_PRODUCTS, DEFAULT_COLLECTIONS } from '../data/products';
+import useCartStore from '../store/cartStore';
+import {
+  buildSecretSantaAutoCoupon,
+  splitCartSubtotals,
+} from '../utils/currency';
+import {
+  DEFAULT_PRODUCTS,
+  DEFAULT_COLLECTIONS,
+  BUDGET_COLLECTIONS,
+  GIFT_CARDS,
+  GIFT_GUIDE_POSTS,
+} from '../data/products';
 import './Collections.css';
+
+const ALL_COLLECTIONS = [...DEFAULT_COLLECTIONS, ...BUDGET_COLLECTIONS];
+
+function getLocalCollectionData(slug) {
+  const col = ALL_COLLECTIONS.find((c) => c.slug === slug) || null;
+  if (!col) {
+    return { collection: null, products: [], giftCards: [] };
+  }
+
+  const isBudget = typeof col.max_price === 'number';
+  const products = isBudget
+    ? DEFAULT_PRODUCTS.filter((p) => Number(p.price) <= col.max_price).sort(
+        (a, b) => Number(a.price) - Number(b.price)
+      )
+    : DEFAULT_PRODUCTS.filter((p) => p.collection_id === col.id || p.collection?.slug === slug);
+
+  const giftCards = isBudget
+    ? GIFT_CARDS.filter((gc) => Number(gc.price) <= col.max_price)
+    : [];
+
+  return { collection: col, products, giftCards };
+}
 
 export default function CollectionDetailPage() {
   const { slug } = useParams();
-  const localCol = DEFAULT_COLLECTIONS.find((c) => c.slug === slug);
-  const localProds = DEFAULT_PRODUCTS.filter(
-    (p) => p.collection?.slug === slug || (localCol && p.collection_id === localCol.id)
-  );
-  const [collection, setCollection] = useState(localCol || { name: 'Collection', slug });
-  const [products, setProducts] = useState(localProds.length > 0 ? localProds : DEFAULT_PRODUCTS);
-  const [loading, setLoading] = useState(false);
+  const initialLocal = getLocalCollectionData(slug);
+
+  const [collection, setCollection] = useState(initialLocal.collection);
+  const [products, setProducts] = useState(initialLocal.products);
+  const [giftCards, setGiftCards] = useState(initialLocal.giftCards);
+  const [loading, setLoading] = useState(!initialLocal.collection);
+
+  const { items, appliedCoupon, setCoupon, syncAutoCoupon } = useCartStore();
+  const { garmentSubtotal, giftCardSubtotal } = splitCartSubtotals(items);
 
   useEffect(() => {
-    let isMounted = true;
-    const col = DEFAULT_COLLECTIONS.find((c) => c.slug === slug);
-    const matching = DEFAULT_PRODUCTS.filter(
-      (p) => p.collection?.slug === slug || (col && p.collection_id === col.id)
-    );
-    setCollection(col || { name: 'Collection', slug });
-    setProducts(matching.length > 0 ? matching : DEFAULT_PRODUCTS);
+    syncAutoCoupon();
+  }, [syncAutoCoupon, items.length]);
 
+  useEffect(() => {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2500);
-    api.get(`/products/collections/${slug}`, { signal: controller.signal })
+    const local = getLocalCollectionData(slug);
+    setCollection(local.collection);
+    setProducts(local.products);
+    setGiftCards(local.giftCards);
+    if (!local.collection) setLoading(true);
+
+    api
+      .get(`/products/collections/${slug}`, { signal: controller.signal })
       .then((res) => {
-        clearTimeout(timeoutId);
-        const data = res.data?.data;
-        if (isMounted && data) {
-          setCollection(data.collection || data);
-          if (Array.isArray(data.products) && data.products.length > 0) {
-            setProducts(data.products);
-          }
+        const data = res.data?.data || res.data;
+        if (data?.collection) {
+          setCollection(data.collection);
+        }
+        if (Array.isArray(data?.products)) {
+          setProducts(data.products);
+        }
+        if (Array.isArray(data?.giftCards)) {
+          setGiftCards(data.giftCards);
+        } else if (typeof data?.collection?.max_price === 'number') {
+          setGiftCards(
+            GIFT_CARDS.filter((gc) => Number(gc.price) <= data.collection.max_price)
+          );
         }
       })
       .catch(() => {
-        clearTimeout(timeoutId);
+        // Fallback already populated cleanly from local catalog
       })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-    return () => { isMounted = false; };
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
   }, [slug]);
 
-  if (loading) {
+  if (loading && !collection) {
     return (
       <div className="collection-detail-loading container">
-        <p>Curating the collection...</p>
+        <p>Curating collection...</p>
       </div>
     );
   }
 
+  const isBudgetCollection = typeof collection?.max_price === 'number';
+  const relatedPost = collection?.relatedPostSlug
+    ? GIFT_GUIDE_POSTS.find((p) => p.slug === collection.relatedPostSlug)
+    : GIFT_GUIDE_POSTS.find((p) => p.collectionSlug === slug);
+
   return (
-    <div className="collection-detail-page">
-      {/* Breadcrumb */}
-      <div className="collection-detail-crumb-wrap container">
-        <nav className="collection-detail-crumb">
-          <Link to="/">Home</Link>
-          <span>/</span>
-          <Link to="/collections">Collections</Link>
-          <span>/</span>
-          <span className="current">{collection?.name || slug}</span>
-        </nav>
-      </div>
-
-      {/* Collection Hero */}
-      {collection && (
-        <div className="collection-detail-hero">
-          <motion.div className="container" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-            <p className="collections-hero__eyebrow">The Edit</p>
-            <h1 className="collection-detail-title">{collection.name}</h1>
-            {collection.tagline && <p className="collection-detail-tagline">{collection.tagline}</p>}
-            {collection.description && <p className="collection-detail-desc">{collection.description}</p>}
-          </motion.div>
+    <>
+      <SEO
+        title={collection?.name || slug.replace(/-/g, ' ')}
+        description={
+          collection?.description ||
+          collection?.tagline ||
+          'Curated festive and timeless handloom kurta sets by TEYA COLLECTIONS.'
+        }
+        canonical={`/collections/${slug}`}
+      />
+      <div className="collection-detail-page container">
+        {/* Breadcrumb */}
+        <div className="collection-detail-crumb-wrap">
+          <div className="collection-detail-crumb">
+            <Link to="/">Home</Link> <ChevronRight size={12} />
+            <Link to="/collections">Collections</Link> <ChevronRight size={12} />
+            <span className="current">{collection?.name || slug.replace(/-/g, ' ')}</span>
+          </div>
         </div>
-      )}
 
-      {/* Products Grid */}
-      <div className="container">
-        {products.length === 0 ? (
+        {/* Hero */}
+        <div className="collection-detail-hero">
+          <h1 className="collection-detail-title">
+            {collection?.name || slug.replace(/-/g, ' ')}
+          </h1>
+          {collection?.tagline && (
+            <p className="collection-detail-tagline">{collection.tagline}</p>
+          )}
+          {collection?.description && (
+            <p className="collection-detail-desc">{collection.description}</p>
+          )}
+
+          {isBudgetCollection && (
+            <div className="budget-pills-bar">
+              {BUDGET_COLLECTIONS.map((b) => (
+                <Link
+                  key={b.slug}
+                  to={`/collections/${b.slug}`}
+                  className={`budget-pill ${b.slug === slug ? 'is-active' : ''}`}
+                >
+                  {b.name}
+                </Link>
+              ))}
+              <Link to="/gifts" className="budget-pill budget-pill--hub">
+                <Sparkles size={13} /> All Gift Cards & Guides
+              </Link>
+            </div>
+          )}
+        </div>
+
+        {isBudgetCollection && (
+          <SecretSantaProgress
+            garmentSubtotal={garmentSubtotal}
+            giftCardSubtotal={giftCardSubtotal}
+            appliedCoupon={appliedCoupon}
+            onApplySecretSanta={() => {
+              setCoupon(buildSecretSantaAutoCoupon());
+              toast.success('SECRETSANTA coupon applied!');
+            }}
+          />
+        )}
+
+        {/* Instant Secret Santa E-Gift Cards (shown first for budget pages like Gifts Under ₹999) */}
+        {giftCards.length > 0 && (
+          <section className="budget-gift-cards-section">
+            <div className="budget-section-head">
+              <h2>Secret Santa E-Gift Cards</h2>
+              <span>Instant digital voucher codes on Razorpay checkout • Free delivery</span>
+            </div>
+            <div className="budget-ecards-grid">
+              {giftCards.map((card) => (
+                <GiftCardTile key={card.id} card={card} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Apparel Grid */}
+        {products.length > 0 ? (
+          <section className="budget-garments-section">
+            {isBudgetCollection && (
+              <div className="budget-section-head">
+                <h2>
+                  Handcrafted Kurta Sets Under ₹{collection.max_price.toLocaleString('en-IN')} ({products.length})
+                </h2>
+                <span>Inclusive of launch pricing & eligible for Early-Bird Pass</span>
+              </div>
+            )}
+            <div className="products-grid">
+              {products.map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          </section>
+        ) : slug === 'gifts-under-999' ? (
+          <div className="budget-note-banner">
+            <p>
+              Our handcrafted three-piece and embroidered kurta sets start at <strong>₹1,444</strong>.
+              For gifting strictly under ₹999, choose a <strong>₹500 or ₹999 Secret Santa E-Gift Card</strong> above,
+              or browse our next tier with 6 artisan kurtas under ₹1,999.
+            </p>
+            <Link to="/collections/gifts-under-1999" className="btn-primary">
+              Browse Gifts Under ₹1,999 <ArrowRight size={16} />
+            </Link>
+          </div>
+        ) : (
           <div className="collection-detail-empty">
-            <p>New pieces arriving soon.</p>
+            <p>No pieces available in this collection yet.</p>
             <Link to="/shop" className="btn-primary">
               Browse All Pieces
             </Link>
           </div>
-        ) : (
-          <div className="products-grid">
-            {products.map((p, i) => (
-              <motion.div
-                key={p.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05, duration: 0.5 }}
-              >
-                <ProductCard product={p} priority={i < 4} />
-              </motion.div>
-            ))}
-          </div>
+        )}
+
+        {/* Related Gift Guide Editorial Callout */}
+        {relatedPost && (
+          <aside className="budget-guide-callout">
+            <div className="budget-guide-callout__meta">
+              <BookOpen size={16} /> <span>{relatedPost.badge}</span>
+            </div>
+            <h3>{relatedPost.title}</h3>
+            <p>{relatedPost.excerpt}</p>
+            <Link to={`/gifts#${relatedPost.slug}`} className="budget-guide-callout__link">
+              Read Full Gift Guide <ArrowRight size={15} />
+            </Link>
+          </aside>
         )}
       </div>
-    </div>
+    </>
   );
 }

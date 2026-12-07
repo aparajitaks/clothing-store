@@ -105,6 +105,10 @@ export default function Footer() {
             <li><Link to="/category/cotton-linen-kurtas">Cotton & Linen</Link></li>
             <li><Link to="/category/printed-kurtas">Artisan Prints</Link></li>
             <li><Link to="/collections">Collections</Link></li>
+            <li><Link to="/gifts">Secret Santa &amp; Offers</Link></li>
+            <li><Link to="/collections/gifts-under-999">Gifts Under ₹999</Link></li>
+            <li><Link to="/collections/gifts-under-1999">Gifts Under ₹1,999</Link></li>
+            <li><Link to="/collections/gifts-under-2999">Gifts Under ₹2,999</Link></li>
           </ul>
         </div>
 

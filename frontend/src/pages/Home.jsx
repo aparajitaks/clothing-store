@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronRight, Truck, Sparkles, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ChevronRight, Truck, Sparkles, RefreshCw, ShieldCheck, Gift } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ProductCard from '../components/ProductCard';
 import { supabase } from '../lib/supabase';
 import api from '../lib/axios';
 import SEO, { buildOrganizationSchema } from '../components/SEO';
-import { DEFAULT_PRODUCTS } from '../data/products';
+import { DEFAULT_PRODUCTS, BUDGET_COLLECTIONS } from '../data/products';
 import { buildSrcSet, handleImageError, CATEGORY_TILE_SIZES } from '../utils/images';
 import './Home.css';
 
@@ -304,6 +304,46 @@ export default function HomePage() {
           </div>
         </section>
 
+
+        {/* ── 7b. SECRET SANTA & BUDGET GIFTING HUB ──────────────── */}
+        <section className="biba-section biba-gifting container">
+          <div className="biba-gifting__banner">
+            <div className="biba-gifting__banner-text">
+              <span className="biba-section-eyebrow">
+                <Gift size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} /> Festive Gifting &amp; Loyalty Perks
+              </span>
+              <h2 className="biba-section-title" style={{ marginBottom: '0.45rem' }}>
+                Spend More, Save More &amp; Early-Bird January Pass
+              </h2>
+              <p className="biba-gifting__lead">
+                Save <strong>10% on ₹2,000+</strong>, <strong>15% on ₹4,000+</strong>, or{' '}
+                <strong>20% on ₹6,000+</strong> with Secret Santa tiers (<code>SECRETSANTA</code>) — plus every
+                confirmed order unlocks a personal <strong>15% Early-Bird Pass</strong> for January’s new stock drop.
+              </p>
+            </div>
+            <div className="biba-gifting__banner-cta">
+              <Link to="/gifts" className="biba-btn biba-btn--primary">
+                Gift Cards &amp; Guides <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+
+          <div className="biba-gifting__grid">
+            {BUDGET_COLLECTIONS.map((col) => (
+              <Link key={col.id} to={`/collections/${col.slug}`} className="biba-gifting__card">
+                <div className="biba-gifting__img">
+                  <img src={col.image_url} alt={col.name} loading="lazy" />
+                  <span className="biba-gifting__cap">Under ₹{col.max_price.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="biba-gifting__meta">
+                  <h3>{col.name}</h3>
+                  <p>{col.tagline}</p>
+                  <span>Explore Collection <ChevronRight size={14} /></span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
 
         {/* ── 8. BRAND TRUST & SERVICE BAR ───────────────────────── */}
         <section className="biba-trust-bar">

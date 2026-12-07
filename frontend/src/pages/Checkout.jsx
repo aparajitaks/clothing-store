@@ -6,8 +6,10 @@ import useCartStore from '../store/cartStore';
 import useAuthStore from '../store/authStore';
 import api from '../lib/axios';
 import SEO from '../components/SEO';
+import SecretSantaProgress from '../components/SecretSantaProgress';
 import { buildSrcSet, handleImageError, CART_THUMB_SIZES } from '../utils/images';
-import { calculateCouponDiscount } from '../utils/currency';
+import { getCouponDisplayPercent } from '../utils/currency';
+import { buildSecretSantaAutoCoupon, computeCartPricing, validateAndBuildCoupon } from '../utils/couponHelper';
 import './Checkout.css';
 
 const RAZORPAY_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
@@ -38,16 +40,31 @@ function loadRazorpayScript() {
 }
 
 export default function CheckoutPage() {
-  const { items, getSubtotal, clearCart } = useCartStore();
+  const {
+    items,
+    clearCart,
+    appliedCoupon,
+    setCoupon,
+    clearCoupon,
+    syncAutoCoupon,
+  } = useCartStore();
   const { user } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Coupon forwarded from Cart page via router state
+  // Sync coupon from Cart route state if present, or auto-activate Secret Santa tiers
   const routeCoupon = location.state?.appliedCoupon || null;
-  const [appliedCoupon, setAppliedCoupon] = useState(routeCoupon);
-  const [couponCode, setCouponCode] = useState(routeCoupon?.code || '');
+  const [couponCode, setCouponCode] = useState(routeCoupon?.code || appliedCoupon?.code || '');
   const [couponLoading, setCouponLoading] = useState(false);
+
+  useEffect(() => {
+    if (routeCoupon && (!appliedCoupon || appliedCoupon.code !== routeCoupon.code)) {
+      setCoupon(routeCoupon);
+      setCouponCode(routeCoupon.code);
+    } else {
+      syncAutoCoupon();
+    }
+  }, [routeCoupon, syncAutoCoupon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Store settings (shipping threshold/fee from backend)
   const [storeSettings, setStoreSettings] = useState({
@@ -75,48 +92,46 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
-  const subtotal = getSubtotal();
-  const discountAmount = calculateCouponDiscount(appliedCoupon, subtotal);
-  const taxableAmount = Math.max(0, subtotal - discountAmount);
-  const shipping =
-    taxableAmount >= storeSettings.free_shipping_threshold || subtotal === 0
-      ? 0
-      : storeSettings.default_shipping_fee;
-
-  // GST (inclusive) breakdown
-  const gstRate = taxableAmount <= 1000 ? 0.05 : 0.12;
-  const gstInclusive = Math.round(taxableAmount - taxableAmount / (1 + gstRate));
-  const total = Math.max(0, taxableAmount + shipping);
+  const {
+    subtotal,
+    garmentSubtotal,
+    giftCardSubtotal,
+    isDigitalOnly,
+    discountAmount,
+    shipping,
+    gstRate,
+    gstInclusive,
+    total,
+  } = computeCartPricing(items, appliedCoupon, storeSettings);
+  const activePercent = getCouponDisplayPercent(appliedCoupon, garmentSubtotal);
 
   const handleChange = (e) => {
     setShippingAddress({ ...shippingAddress, [e.target.name]: e.target.value });
   };
 
-  const handleApplyCoupon = async (e) => {
-    e?.preventDefault?.();   // safe for both onClick and onKeyDown paths
-    const code = couponCode.trim().toUpperCase();
+  const applyCodeDirect = async (rawCode) => {
+    const code = String(rawCode || couponCode).trim().toUpperCase();
     if (!code) return;
     setCouponLoading(true);
     try {
-      const res = await api.post('/coupons/validate', { code, subtotal });
-      const data = res.data?.data || res.data;
-      setAppliedCoupon({
-        code,
-        discount_type: data.discount_type,
-        discount_value: data.discount_value,
-        max_discount_amount: data.max_discount_amount || null,
-        description: data.description,
-      });
-      toast.success(`Coupon "${code}" applied!`);
+      const couponObj = await validateAndBuildCoupon(code, items);
+      setCoupon(couponObj);
+      setCouponCode(couponObj.code);
+      toast.success(`Coupon "${couponObj.code}" applied!`);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Invalid coupon code.');
+      toast.error(err.response?.data?.message || err.message || 'Invalid coupon code.');
     } finally {
       setCouponLoading(false);
     }
   };
 
+  const handleApplyCoupon = async (e) => {
+    e?.preventDefault?.();
+    await applyCodeDirect(couponCode);
+  };
+
   const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
+    clearCoupon({ manualDismiss: true });
     setCouponCode('');
   };
 
@@ -190,15 +205,16 @@ export default function CheckoutPage() {
 
         setTimeout(async () => {
           try {
-            await api.post('/orders/verify', {
+            const verifyRes = await api.post('/orders/verify', {
               orderId,
               razorpay_order_id: rzpOrderId,
               razorpay_payment_id: `pay_simulated_${Date.now()}`,
               razorpay_signature: 'sig_simulated_demo_mode',
             });
+            const verifyData = verifyRes.data?.data || verifyRes.data;
             clearCart();
             toast.success('Order placed successfully!');
-            navigate(`/order/confirm/${orderId}`);
+            navigate(`/order/confirm/${orderId}`, { state: { verification: verifyData } });
           } catch (simErr) {
             const simMsg = simErr.response?.data?.message || 'Simulated payment verification failed.';
             setErrorMsg(simMsg);
@@ -228,20 +244,32 @@ export default function CheckoutPage() {
         return;
       }
 
-      // 5. Open Standard Razorpay Checkout Modal
+      // 5. Open Standard Razorpay Checkout Modal (with server-computed amount & coupon metadata notes)
       const contactForRzp = normalizedPhone.startsWith('+91')
         ? normalizedPhone
         : normalizedPhone.length === 12 && normalizedPhone.startsWith('91')
           ? `+${normalizedPhone}`
           : normalizedPhone;
 
+      const appliedDiscountInr = Number(resData.discount ?? discountAmount ?? 0);
+      const effectiveCouponCode = resData.couponCode || (appliedDiscountInr > 0 ? appliedCoupon?.code : null);
+      const shortRef = String(orderId).slice(0, 8).toUpperCase();
+      const checkoutDescription = effectiveCouponCode
+        ? `Order #${shortRef} • Coupon ${effectiveCouponCode} (−₹${Math.round(appliedDiscountInr)})`
+        : `Order #${shortRef}`;
+
       const options = {
         key: razorpayKey,
         amount,
         currency: currency || 'INR',
         name: 'TEYA COLLECTIONS',
-        description: `Order #${String(orderId).slice(0, 8).toUpperCase()}`,
+        description: checkoutDescription,
         order_id: rzpOrderId,
+        notes: resData.notes || {
+          internal_order_id: orderId,
+          coupon_code: effectiveCouponCode || 'NONE',
+          discount_inr: appliedDiscountInr.toFixed(2),
+        },
         prefill: {
           name: cleanAddress.name,
           email: user?.email || undefined,
@@ -267,10 +295,11 @@ export default function CheckoutPage() {
               throw new Error(verifyRes.data?.message || 'Payment verification failed');
             }
 
+            const verifyData = verifyRes.data?.data || verifyRes.data;
             clearCart();
             toast.dismiss(verifyToastId);
             toast.success('Payment verified successfully!');
-            navigate(`/order/confirm/${orderId}`);
+            navigate(`/order/confirm/${orderId}`, { state: { verification: verifyData } });
           } catch (verifyErr) {
             toast.dismiss(verifyToastId);
             console.error('Verification error:', verifyErr);
@@ -484,13 +513,25 @@ export default function CheckoutPage() {
 
             <div className="summary-divider" />
 
+            <SecretSantaProgress
+              compact
+              garmentSubtotal={garmentSubtotal}
+              giftCardSubtotal={giftCardSubtotal}
+              appliedCoupon={appliedCoupon}
+              onApplySecretSanta={() => {
+                setCoupon(buildSecretSantaAutoCoupon());
+                setCouponCode('SECRETSANTA');
+                toast.success('Secret Santa tiered discount applied!');
+              }}
+            />
+
             <div className="summary-row">
               <span>Subtotal</span>
               <span>₹{subtotal.toLocaleString('en-IN')}</span>
             </div>
 
             <div className="summary-row">
-              <span>Express Delivery</span>
+              <span>{isDigitalOnly ? 'Digital Delivery' : 'Express Delivery'}</span>
               <span>{shipping === 0 ? <strong style={{ color: '#2D6A4F' }}>FREE</strong> : `₹${shipping}`}</span>
             </div>
 
@@ -498,32 +539,56 @@ export default function CheckoutPage() {
                  NOTE: NOT a <form> — it is a <div> to avoid nesting inside the
                  outer payment <form> which caused the blackout on Apply click */}
             {!appliedCoupon ? (
-              <div className="promo-form">
-                <div className="promo-input-wrap">
-                  <Tag size={15} className="promo-icon" />
-                  <input
-                    type="text"
-                    placeholder="Coupon code"
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon(e)}
-                  />
+              <>
+                <div className="promo-form">
+                  <div className="promo-input-wrap">
+                    <Tag size={15} className="promo-icon" />
+                    <input
+                      type="text"
+                      placeholder="Coupon or Gift Card code"
+                      value={couponCode}
+                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon(e)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="promo-btn"
+                    disabled={couponLoading}
+                    onClick={handleApplyCoupon}
+                  >
+                    {couponLoading ? <Loader2 size={13} className="spinner" /> : 'Apply'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="promo-btn"
-                  disabled={couponLoading}
-                  onClick={handleApplyCoupon}
-                >
-                  {couponLoading ? <Loader2 size={13} className="spinner" /> : 'Apply'}
-                </button>
-              </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.45rem' }}>
+                  {['SECRETSANTA', 'WELCOME10', 'JANLAUNCH15'].map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => applyCodeDirect(c)}
+                      disabled={couponLoading}
+                      style={{
+                        fontSize: '0.68rem',
+                        padding: '0.18rem 0.45rem',
+                        border: '1px dashed #c9a96e',
+                        borderRadius: '4px',
+                        background: '#faf6ef',
+                        color: '#5c4932',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </>
             ) : (
               <div className="checkout-coupon-badge">
                 <span className="checkout-coupon-code">
-                  <Tag size={13} /> {appliedCoupon.code} — −₹{discountAmount.toLocaleString('en-IN')}
+                  <Tag size={13} /> {appliedCoupon.code}
+                  {activePercent ? ` (${activePercent}% off)` : ''} — −₹{discountAmount.toLocaleString('en-IN')}
                 </span>
-                <button className="coupon-remove-btn" onClick={handleRemoveCoupon}>
+                <button type="button" className="coupon-remove-btn" onClick={handleRemoveCoupon} aria-label="Remove coupon">
                   <X size={13} />
                 </button>
               </div>
@@ -537,10 +602,12 @@ export default function CheckoutPage() {
             )}
 
             {/* GST breakdown */}
-            <div className="checkout-gst-row">
-              <span>GST ({(gstRate * 100).toFixed(0)}% incl.)</span>
-              <span>₹{gstInclusive.toLocaleString('en-IN')}</span>
-            </div>
+            {garmentSubtotal > 0 && (
+              <div className="checkout-gst-row">
+                <span>GST ({(gstRate * 100).toFixed(0)}% incl.)</span>
+                <span>₹{gstInclusive.toLocaleString('en-IN')}</span>
+              </div>
+            )}
 
             <div className="summary-divider" />
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
+import OfferPassesBanner from '../components/OfferPassesBanner';
 import { CheckCircle2, Package, Truck, ArrowRight, Clock, ShoppingBag } from 'lucide-react';
 import api from '../lib/axios';
 import { supabase } from '../lib/supabase';
@@ -7,6 +8,8 @@ import './OrderConfirm.css';
 
 export default function OrderConfirmPage() {
   const { id } = useParams();
+  const location = useLocation();
+  const verification = location.state?.verification || null;
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -55,7 +58,9 @@ export default function OrderConfirmPage() {
         <span className="confirm-tag">Order Confirmed</span>
         <h1 className="confirm-title">Thank you for your purchase</h1>
         <p className="confirm-sub">
-          Your order has been received and our atelier has begun carefully hand-inspecting and packaging your garments.
+          {(order?.tracking?.estimatedDelivery || verification?.tracking?.estimatedDelivery) === 'Instant Digital Delivery'
+            ? 'Your digital Secret Santa E-Gift Cards and Early-Bird Loyalty Pass are ready below.'
+            : 'Your order has been received and our atelier has begun carefully hand-inspecting and packaging your garments.'}
         </p>
 
         <div className="confirm-meta-grid">
@@ -71,13 +76,27 @@ export default function OrderConfirmPage() {
           </div>
           <div className="meta-box">
             <span className="meta-label">Estimated Delivery</span>
-            <span className="meta-value">3–5 Business Days</span>
+            <span className="meta-value">
+              {order?.tracking?.estimatedDelivery || verification?.tracking?.estimatedDelivery || '3–5 Business Days'}
+            </span>
           </div>
           <div className="meta-box">
             <span className="meta-label">Total Amount</span>
             <span className="meta-value">₹{Number(order?.total || 0).toLocaleString('en-IN')}</span>
           </div>
         </div>
+
+        <OfferPassesBanner
+          earlyBirdCoupon={
+            order?.early_bird_coupon ||
+            verification?.early_bird_coupon ||
+            verification?.earlyBirdCoupon ||
+            null
+          }
+          giftCards={order?.gift_cards || verification?.gift_cards || verification?.giftCards || []}
+          appliedCoupon={order?.coupon_code || verification?.couponCode || null}
+          discount={order?.discount ?? verification?.discount ?? 0}
+        />
 
         {/* Shipping address details */}
         {order?.shipping_address && (

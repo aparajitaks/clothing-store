@@ -1,9 +1,17 @@
-const router = require('express').Router();
-const { validateCoupon, listCoupons, createCoupon, deleteCoupon } = require('../controllers/coupons');
+const express = require('express');
+const router = express.Router();
+const {
+  getOffers,
+  validateCoupon,
+  listCoupons,
+  createCoupon,
+  deleteCoupon,
+} = require('../controllers/coupons');
 const { authenticate } = require('../middleware/auth');
 const { requireAdmin } = require('../middleware/admin');
 
-// Public validation for cart & checkout
+// Public routes for storefront offers & coupon validation
+router.get('/offers', getOffers);
 router.post('/validate', validateCoupon);
 
 // Admin routes

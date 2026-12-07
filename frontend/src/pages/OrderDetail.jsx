@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import OfferPassesBanner from '../components/OfferPassesBanner';
 import { motion } from 'framer-motion';
 import { Package, Truck, CheckCircle, Clock, RotateCcw, AlertCircle } from 'lucide-react';
 import api from '../lib/axios';
@@ -194,6 +195,13 @@ export default function OrderDetailPage() {
                 <span style={{ textTransform: 'uppercase', fontSize: '12px' }}>{order.payment_method || 'Online'}</span>
               </div>
             </div>
+
+            <OfferPassesBanner
+              earlyBirdCoupon={order.early_bird_coupon}
+              giftCards={order.gift_cards}
+              appliedCoupon={order.coupon_code}
+              discount={order.discount}
+            />
 
             {order.shipping_address && (
               <div className="order-address-card">

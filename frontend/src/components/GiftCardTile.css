@@ -1,0 +1,129 @@
+.gc-tile {
+  background: #ffffff;
+  border: 1px solid #e6dfd4;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.gc-tile:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(26, 23, 20, 0.08);
+}
+
+.gc-tile__art {
+  position: relative;
+  background: #faf6f0;
+  padding: 0.75rem;
+}
+
+.gc-tile__art img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+}
+
+.gc-tile__badge {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #8b2635;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.gc-tile__body {
+  padding: 1.1rem 1.2rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.gc-tile__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.45rem;
+}
+
+.gc-tile__name {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #1a1714;
+}
+
+.gc-tile__price {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #8b2635;
+  white-space: nowrap;
+}
+
+.gc-tile__desc {
+  margin: 0 0 0.65rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #5c544b;
+  flex: 1;
+}
+
+.gc-tile__meta {
+  font-size: 0.72rem;
+  color: #1f5c3f;
+  font-weight: 600;
+  margin-bottom: 0.85rem;
+}
+
+.gc-tile__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
+.gc-tile__btn-outline,
+.gc-tile__btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.58rem 0.75rem;
+  border-radius: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.gc-tile__btn-outline {
+  background: #ffffff;
+  border: 1px solid #1a1714;
+  color: #1a1714;
+}
+
+.gc-tile__btn-outline:hover {
+  background: #f5efe6;
+}
+
+.gc-tile__btn-primary {
+  background: #1a1714;
+  border: 1px solid #1a1714;
+  color: #ffffff;
+}
+
+.gc-tile__btn-primary:hover {
+  opacity: 0.9;
+}

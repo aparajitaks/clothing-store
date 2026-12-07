@@ -5,26 +5,35 @@ import toast from 'react-hot-toast';
 import useCartStore from '../store/cartStore';
 import api from '../lib/axios';
 import SEO from '../components/SEO';
+import SecretSantaProgress from '../components/SecretSantaProgress';
 import { buildSrcSet, handleImageError, CART_THUMB_SIZES } from '../utils/images';
-import { calculateCouponDiscount } from '../utils/currency';
+import { getCouponDisplayPercent, isGiftCardItem } from '../utils/currency';
+import { buildSecretSantaAutoCoupon, computeCartPricing, validateAndBuildCoupon } from '../utils/couponHelper';
 import './Cart.css';
 
-// GST rate for apparel (5% for items ≤ ₹1000, 12% above in India)
-function getGstRate(subtotal) {
-  return subtotal <= 1000 ? 0.05 : 0.12;
-}
-
 export default function CartPage() {
-  const { items, updateQuantity, removeItem, clearCart, getSubtotal } = useCartStore();
+  const {
+    items,
+    updateQuantity,
+    removeItem,
+    clearCart,
+    appliedCoupon,
+    setCoupon,
+    clearCoupon,
+    syncAutoCoupon,
+  } = useCartStore();
   const navigate = useNavigate();
 
   const [promoCode, setPromoCode] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState(null); // { code, discount_type, discount_value, max_discount_amount, discountAmount }
   const [couponLoading, setCouponLoading] = useState(false);
   const [storeSettings, setStoreSettings] = useState({
     free_shipping_threshold: 999,
     default_shipping_fee: 149,
   });
+
+  useEffect(() => {
+    syncAutoCoupon();
+  }, [syncAutoCoupon, items.length]);
 
   useEffect(() => {
     api.get('/settings').then((res) => {
@@ -33,50 +42,44 @@ export default function CartPage() {
     }).catch(() => { /* use defaults */ });
   }, []);
 
-  const subtotal = getSubtotal();
-  const discountAmount = calculateCouponDiscount(appliedCoupon, subtotal);
+  const {
+    subtotal,
+    garmentSubtotal,
+    giftCardSubtotal,
+    isDigitalOnly,
+    discountAmount,
+    shipping,
+    gstRate,
+    gstInclusive,
+    total,
+  } = computeCartPricing(items, appliedCoupon, storeSettings);
+  const activePercent = getCouponDisplayPercent(appliedCoupon, garmentSubtotal);
 
-  const taxableAmount = Math.max(0, subtotal - discountAmount);
-  const shipping =
-    taxableAmount >= storeSettings.free_shipping_threshold || subtotal === 0
-      ? 0
-      : storeSettings.default_shipping_fee;
-  const gstRate = getGstRate(taxableAmount);
-  const gstAmount = Math.round(taxableAmount * gstRate);
-  // Prices already include GST (inclusive model common in India)
-  // We show the GST component for transparency
-  const gstInclusive = Math.round(taxableAmount - taxableAmount / (1 + gstRate));
-  const total = Math.max(0, taxableAmount + shipping);
-
-  const handleApplyPromo = async (e) => {
-    e.preventDefault();
-    const code = promoCode.trim().toUpperCase();
-    if (!code) return;
+  const applyCodeDirect = async (codeToApply) => {
+    const cleanCode = String(codeToApply || promoCode).trim().toUpperCase();
+    if (!cleanCode) return;
 
     setCouponLoading(true);
     try {
-      const res = await api.post('/coupons/validate', { code, subtotal });
-      const data = res.data?.data || res.data;
-
-      setAppliedCoupon({
-        code,
-        discount_type: data.discount_type,
-        discount_value: data.discount_value,
-        max_discount_amount: data.max_discount_amount || null,
-        description: data.description,
-        discountAmount: data.discount_amount || 0,
-      });
-      toast.success(`Coupon "${code}" applied — ${data.description || data.discount_value + '% off'}!`);
+      const couponObj = await validateAndBuildCoupon(cleanCode, items);
+      setCoupon(couponObj);
+      setPromoCode(couponObj.code);
+      toast.success(`Coupon "${couponObj.code}" applied!`);
     } catch (err) {
-      const msg = err.response?.data?.message || 'Invalid or expired coupon code.';
+      const msg = err.response?.data?.message || err.message || 'Invalid or expired coupon code.';
       toast.error(msg);
     } finally {
       setCouponLoading(false);
     }
   };
 
+  const handleApplyPromo = async (e) => {
+    e.preventDefault();
+    await applyCodeDirect(promoCode);
+  };
+
   const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
+    clearCoupon({ manualDismiss: true });
     setPromoCode('');
     toast('Coupon removed', { icon: '🏷️' });
   };
@@ -130,7 +133,10 @@ export default function CartPage() {
                         onError={(e) => handleImageError(e, item.image_url || '/products/rust-embroidered-kurta-set/front.jpg')}
                       />
                       <div className="cart-row__meta">
-                        <Link to={`/product/${item.slug}`} className="cart-row__name">
+                        <Link
+                          to={isGiftCardItem(item) ? '/gifts#gift-cards' : `/product/${item.slug}`}
+                          className="cart-row__name"
+                        >
                           {item.name}
                         </Link>
                         {(item.size || item.color) && (
@@ -205,60 +211,105 @@ export default function CartPage() {
             <div className="cart-summary">
               <h3 className="summary-title">Order Summary</h3>
 
+              <SecretSantaProgress
+                garmentSubtotal={garmentSubtotal}
+                giftCardSubtotal={giftCardSubtotal}
+                appliedCoupon={appliedCoupon}
+                onApplySecretSanta={() => {
+                  setCoupon(buildSecretSantaAutoCoupon());
+                  toast.success('Secret Santa tiered discount applied!');
+                }}
+              />
+
               <div className="summary-row">
                 <span>Bag Subtotal</span>
                 <span>₹{subtotal.toLocaleString('en-IN')}</span>
               </div>
 
               <div className="summary-row">
-                <span>Express Delivery</span>
+                <span>{isDigitalOnly ? 'Digital Delivery' : 'Express Delivery'}</span>
                 <span>{shipping === 0 ? <strong style={{ color: '#2D6A4F' }}>FREE</strong> : `₹${shipping}`}</span>
               </div>
 
               {discountAmount > 0 && (
                 <div className="summary-row summary-discount">
-                  <span>Coupon Discount</span>
+                  <span>
+                    Coupon ({appliedCoupon?.code}
+                    {activePercent ? ` · ${activePercent}% off` : ''})
+                  </span>
                   <span>−₹{discountAmount.toLocaleString('en-IN')}</span>
                 </div>
               )}
 
               {/* GST Breakdown */}
-              <div className="summary-gst-box">
-                <div className="summary-row summary-gst">
-                  <span>GST ({(gstRate * 100).toFixed(0)}% incl.)</span>
-                  <span>₹{gstInclusive.toLocaleString('en-IN')}</span>
+              {garmentSubtotal > 0 && (
+                <div className="summary-gst-box">
+                  <div className="summary-row summary-gst">
+                    <span>GST ({(gstRate * 100).toFixed(0)}% incl.)</span>
+                    <span>₹{gstInclusive.toLocaleString('en-IN')}</span>
+                  </div>
+                  <p className="gst-note">Prices are GST-inclusive as per Indian tax law.</p>
                 </div>
-                <p className="gst-note">Prices are GST-inclusive as per Indian tax law.</p>
-              </div>
+              )}
 
               <div className="summary-divider" />
 
               {/* Promo code form */}
               {!appliedCoupon ? (
-                <form onSubmit={handleApplyPromo} className="promo-form">
-                  <div className="promo-input-wrap">
-                    <Tag size={16} className="promo-icon" />
-                    <input
-                      type="text"
-                      placeholder="Enter coupon code"
-                      value={promoCode}
-                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                    />
+                <>
+                  <form onSubmit={handleApplyPromo} className="promo-form">
+                    <div className="promo-input-wrap">
+                      <Tag size={16} className="promo-icon" />
+                      <input
+                        type="text"
+                        placeholder="Enter coupon or Gift Card code"
+                        value={promoCode}
+                        onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                      />
+                    </div>
+                    <button type="submit" className="promo-btn" disabled={couponLoading}>
+                      {couponLoading ? <Loader2 size={14} className="spinner" /> : 'Apply'}
+                    </button>
+                  </form>
+                  <div className="promo-quick-picks" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.5rem' }}>
+                    {['SECRETSANTA', 'WELCOME10', 'JANLAUNCH15'].map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => applyCodeDirect(c)}
+                        disabled={couponLoading}
+                        style={{
+                          fontSize: '0.7rem',
+                          padding: '0.2rem 0.5rem',
+                          border: '1px dashed #c9a96e',
+                          borderRadius: '4px',
+                          background: '#faf6ef',
+                          color: '#5c4932',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {c}
+                      </button>
+                    ))}
                   </div>
-                  <button type="submit" className="promo-btn" disabled={couponLoading}>
-                    {couponLoading ? <Loader2 size={14} className="spinner" /> : 'Apply'}
-                  </button>
-                </form>
+                </>
               ) : (
                 <div className="coupon-applied-badge">
                   <div className="coupon-applied-left">
                     <CheckCircle size={16} color="#2D6A4F" />
                     <div>
-                      <span className="coupon-code-text">{appliedCoupon.code}</span>
-                      <span className="coupon-desc-text">{appliedCoupon.description}</span>
+                      <span className="coupon-code-text">
+                        {appliedCoupon.code}
+                        {activePercent ? ` (${activePercent}% OFF)` : ''}
+                      </span>
+                      <span className="coupon-desc-text">
+                        {discountAmount > 0
+                          ? `Saving ₹${discountAmount.toLocaleString('en-IN')} at checkout`
+                          : appliedCoupon.description}
+                      </span>
                     </div>
                   </div>
-                  <button className="coupon-remove-btn" onClick={handleRemoveCoupon}>
+                  <button className="coupon-remove-btn" onClick={handleRemoveCoupon} aria-label="Remove coupon">
                     <X size={14} />
                   </button>
                 </div>

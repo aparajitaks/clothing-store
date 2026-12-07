@@ -248,9 +248,40 @@ on conflict (slug) do update set
   meta_description = excluded.meta_description;
 
 -- ============================================================
--- 3. PROMOTIONAL COUPONS
+-- 3. PROMOTIONAL COUPONS & SEASONAL OFFERS
 -- ============================================================
-insert into public.coupons (code, description, discount_type, discount_value, min_order_amount, max_discount_amount, is_active, usage_limit, times_used, expires_at) values
-  ('WELCOME10', 'Welcome discount for your first kurta', 'percentage', 10, 1999, 1500, true, 1000, 18, '2028-12-31T23:59:59Z'),
-  ('TEYA20', '₹200 off on orders above ₹2500', 'fixed', 200, 2500, 200, true, 500, 43, '2028-06-30T23:59:59Z')
-on conflict (code) do nothing;
+insert into public.coupons (
+  code, description, discount_type, discount_value, min_order_amount,
+  max_discount_amount, discount_tiers, is_active, usage_limit, times_used, expires_at, metadata
+) values
+  ('WELCOME10', 'Welcome discount for your first kurta', 'percentage', 10, 1999, 1500, null, true, 1000, 18, '2028-12-31T23:59:59Z', '{}'::jsonb),
+  ('TEYA20', '₹200 off on orders above ₹2500', 'fixed', 200, 2500, 200, null, true, 500, 43, '2028-06-30T23:59:59Z', '{}'::jsonb),
+  (
+    'SECRETSANTA',
+    'Secret Santa Spend More, Save More: ₹2,000 → 10% off, ₹4,000 → 15% off, ₹6,000 → 20% off',
+    'tiered',
+    10,
+    2000,
+    null,
+    '[{"minAmount":2000,"percent":10,"label":"10% off ₹2,000+"},{"minAmount":4000,"percent":15,"label":"15% off ₹4,000+"},{"minAmount":6000,"percent":20,"label":"20% off ₹6,000+"}]'::jsonb,
+    true,
+    null,
+    0,
+    '2027-02-28T23:59:59Z',
+    '{"campaign":"secret_santa","autoEligible":true}'::jsonb
+  ),
+  ('SANTA10', 'Secret Santa Tier 1: 10% off orders ₹2,000 and above', 'percentage', 10, 2000, null, null, true, null, 0, '2027-02-28T23:59:59Z', '{"campaign":"secret_santa","tier":1}'::jsonb),
+  ('SANTA15', 'Secret Santa Tier 2: 15% off orders ₹4,000 and above', 'percentage', 15, 4000, null, null, true, null, 0, '2027-02-28T23:59:59Z', '{"campaign":"secret_santa","tier":2}'::jsonb),
+  ('SANTA20', 'Secret Santa Tier 3: 20% off orders ₹6,000 and above', 'percentage', 20, 6000, null, null, true, null, 0, '2027-02-28T23:59:59Z', '{"campaign":"secret_santa","tier":3}'::jsonb),
+  ('JANLAUNCH15', 'Early-Bird Pass: 15% off January New Stock Launch', 'percentage', 15, 1499, 1500, null, true, 1000, 0, '2027-02-15T23:59:59Z', '{"campaign":"january_early_bird"}'::jsonb)
+on conflict (code) do update set
+  description = excluded.description,
+  discount_type = excluded.discount_type,
+  discount_value = excluded.discount_value,
+  min_order_amount = excluded.min_order_amount,
+  max_discount_amount = excluded.max_discount_amount,
+  discount_tiers = excluded.discount_tiers,
+  is_active = excluded.is_active,
+  usage_limit = excluded.usage_limit,
+  expires_at = excluded.expires_at,
+  metadata = excluded.metadata;

@@ -82,15 +82,48 @@ const emailService = {
         (item) => `
         <tr>
           <td style="padding: 12px 0; border-bottom: 1px solid #E5DDD4;">
-            <strong style="color: #1A1A1A;">${item.product_name || item.name}</strong><br/>
-            <span style="font-size: 12px; color: #7A6F67;">Size: ${item.size || 'Standard'} | Color: ${item.color || 'Default'}</span>
+            <strong style="color: #1A1A1A;">${escapeHtml(item.product_name || item.name)}</strong><br/>
+            <span style="font-size: 12px; color: #7A6F67;">Size: ${escapeHtml(item.size || 'Standard')} | Color: ${escapeHtml(item.color || 'Default')}</span>
           </td>
-          <td style="padding: 12px 0; border-bottom: 1px solid #E5DDD4; text-align: center; color: #1A1A1A;">${item.quantity}</td>
+          <td style="padding: 12px 0; border-bottom: 1px solid #E5DDD4; text-align: center; color: #1A1A1A;">${Number(item.quantity || 1)}</td>
           <td style="padding: 12px 0; border-bottom: 1px solid #E5DDD4; text-align: right; color: #1A1A1A; font-weight: 500;">₹${Number(item.total || item.unit_price * item.quantity).toLocaleString('en-IN')}</td>
         </tr>
       `
       )
       .join('');
+
+    const earlyBird = order.early_bird_coupon;
+    const earlyBirdHtml = earlyBird?.code
+      ? `
+      <div style="background: linear-gradient(135deg, #1A1714 0%, #2F261F 100%); color: #F9F5F0; padding: 20px; border-radius: 6px; margin: 22px 0; border-left: 4px solid #C9A96E;">
+        <p style="margin: 0; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #C9A96E;">Early-Bird Loyalty Reward</p>
+        <h3 style="margin: 6px 0 8px; font-family: Georgia, serif; font-weight: 400; color: #FFFFFF; font-size: 18px;">15% Off January New Stock Launch</h3>
+        <p style="margin: 0 0 12px; font-size: 13px; color: #DDD4C8; line-height: 1.5;">
+          Thank you for shopping with Teya Collections. Use your personal single-use Early-Bird Pass on our upcoming January stock (min. order ₹${Number(earlyBird.min_order_amount || 1499).toLocaleString('en-IN')}, up to ₹${Number(earlyBird.max_discount_amount || 1500).toLocaleString('en-IN')} off):
+        </p>
+        <div style="display: inline-block; background: #FAF7F2; color: #111111; padding: 10px 18px; border-radius: 4px; font-family: monospace; font-size: 16px; font-weight: 700; letter-spacing: 2px; border: 1px dashed #C9A96E;">
+          ${escapeHtml(earlyBird.code)}
+        </div>
+      </div>`
+      : '';
+
+    const giftCards = Array.isArray(order.gift_cards) ? order.gift_cards : [];
+    const giftCardsHtml = giftCards.length > 0
+      ? `
+      <div style="background-color: #FDF8F2; padding: 18px; border-radius: 6px; margin: 20px 0; border: 1px solid #E5D4BA;">
+        <p style="margin: 0 0 10px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #8B2635; font-weight: 600;">Secret Santa E-Gift Cards Ready to Share</p>
+        ${giftCards
+          .map(
+            (gc) => `
+          <div style="padding: 10px 12px; background: #FFFFFF; border: 1px dashed #C9A96E; border-radius: 4px; margin-bottom: 8px;">
+            <strong style="color: #111111;">${escapeHtml(gc.name || 'Secret Santa E-Gift Card')}</strong>
+            <div style="margin-top: 4px; font-family: monospace; font-size: 15px; font-weight: 700; color: #8B2635; letter-spacing: 1.5px;">${escapeHtml(gc.code)}</div>
+            <span style="font-size: 12px; color: #7A6F67;">Redeemable value: ₹${Number(gc.amount || 0).toLocaleString('en-IN')} at checkout</span>
+          </div>`
+          )
+          .join('')}
+      </div>`
+      : '';
 
     const html = `
       ${emailHeaderHtml}
@@ -98,14 +131,18 @@ const emailService = {
       <p>Thank you for acquiring traditional craftsmanship from TEYA COLLECTIONS. Your order has been placed successfully and is being prepared with artisanal care.</p>
       
       <div style="background-color: #F9F5F0; padding: 16px; border-radius: 4px; margin: 20px 0;">
-        <p style="margin: 0; font-size: 13px; color: #7A6F67;">Order Reference: <strong style="color: #1A1A1A;">#${(order.id || '').substring(0, 8).toUpperCase()}</strong></p>
-        <p style="margin: 4px 0 0; font-size: 13px; color: #7A6F67;">Payment Method: <strong style="color: #1A1A1A;">${(order.payment_method || 'Online Payment').toUpperCase()}</strong></p>
+        <p style="margin: 0; font-size: 13px; color: #7A6F67;">Order Reference: <strong style="color: #1A1A1A;">#${escapeHtml((order.id || '').substring(0, 8).toUpperCase())}</strong></p>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #7A6F67;">Payment Method: <strong style="color: #1A1A1A;">${escapeHtml((order.payment_method || 'Online Payment').toUpperCase())}</strong></p>
+        ${order.coupon_code ? `<p style="margin: 4px 0 0; font-size: 13px; color: #27AE60;">Applied Coupon: <strong>${escapeHtml(order.coupon_code)}</strong></p>` : ''}
       </div>
+
+      ${giftCardsHtml}
+      ${earlyBirdHtml}
 
       <table style="width: 100%; border-collapse: collapse; margin: 24px 0;">
         <thead>
           <tr style="text-align: left; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #7A6F67; border-bottom: 1px solid #1A1A1A;">
-            <th style="padding-bottom: 8px;">Garment</th>
+            <th style="padding-bottom: 8px;">Item</th>
             <th style="padding-bottom: 8px; text-align: center;">Qty</th>
             <th style="padding-bottom: 8px; text-align: right;">Total</th>
           </tr>
@@ -117,9 +154,9 @@ const emailService = {
 
       <div style="text-align: right; margin-top: 16px; font-size: 14px;">
         <p style="margin: 4px 0; color: #7A6F67;">Subtotal: <strong style="color: #1A1A1A;">₹${Number(order.subtotal || 0).toLocaleString('en-IN')}</strong></p>
-        ${Number(order.discount || 0) > 0 ? `<p style="margin: 4px 0; color: #27AE60;">Privilege Discount: <strong>-₹${Number(order.discount).toLocaleString('en-IN')}</strong></p>` : ''}
-        <p style="margin: 4px 0; color: #7A6F67;">Shipping: <strong style="color: #1A1A1A;">${Number(order.shipping_fee || 0) === 0 ? 'Complimentary' : '₹' + order.shipping_fee}</strong></p>
-        <p style="margin: 12px 0 0; font-size: 18px; font-family: Georgia, serif; color: #111111;">Total Amount: <strong style="color: #C9A96E;">₹${Number(order.total || 0).toLocaleString('en-IN')}</strong></p>
+        ${Number(order.discount || 0) > 0 ? `<p style="margin: 4px 0; color: #27AE60;">Coupon Savings${order.coupon_code ? ` (${escapeHtml(order.coupon_code)})` : ''}: <strong>-₹${Number(order.discount).toLocaleString('en-IN')}</strong></p>` : ''}
+        <p style="margin: 4px 0; color: #7A6F67;">Shipping: <strong style="color: #1A1A1A;">${Number(order.shipping_fee || 0) === 0 ? 'Complimentary' : '₹' + Number(order.shipping_fee || 0).toLocaleString('en-IN')}</strong></p>
+        <p style="margin: 12px 0 0; font-size: 18px; font-family: Georgia, serif; color: #111111;">Total Paid: <strong style="color: #C9A96E;">₹${Number(order.total || 0).toLocaleString('en-IN')}</strong></p>
       </div>
       ${emailFooterHtml}
     `;

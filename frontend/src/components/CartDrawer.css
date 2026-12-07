@@ -261,16 +261,26 @@
 .cart-drawer__subtotal {
   display: flex;
   justify-content: space-between;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 600;
   color: #1A1A1A;
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.3rem;
+}
+
+.cart-drawer__discount {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #1f5c3f;
+  margin-bottom: 0.3rem;
 }
 
 .cart-drawer__taxes {
   font-size: 0.75rem;
   color: #8C887B;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .cart-drawer__actions {

@@ -1,7 +1,7 @@
 const supabase = require('../config/db');
 const { success, notFound, badRequest } = require('../utils/apiResponse');
 const inventoryService = require('../services/inventoryService');
-const { SEED_CATEGORIES, SEED_COLLECTIONS } = require('../data/seedData');
+const { SEED_CATEGORIES, SEED_COLLECTIONS, GIFT_CARDS } = require('../data/seedData');
 
 /**
  * Filter & sort products locally from seed data when offline / dev mode
@@ -330,8 +330,53 @@ const getCollectionBySlug = async (req, res, next) => {
     const collection = SEED_COLLECTIONS.find((c) => c.slug === slug);
     if (!collection) return notFound(res, 'Collection not found');
 
-    const products = inventoryService.getProducts().filter((p) => p.collection_id === collection.id);
-    return success(res, { collection, products });
+    const isBudgetCollection = typeof collection.max_price === 'number';
+    let products = [];
+
+    if (supabase) {
+      try {
+        let query = supabase
+          .from('products')
+          .select('*, categories(id, name, slug)')
+          .eq('is_active', true);
+
+        if (isBudgetCollection) {
+          query = query.lte('price', collection.max_price).order('price', { ascending: true });
+        } else {
+          query = query.eq('collection_id', collection.id);
+        }
+
+        const { data, error } = await query;
+        if (!error && Array.isArray(data)) {
+          products = data;
+        }
+      } catch (e) {
+        // Fallback to local inventory below
+      }
+    }
+
+    if (products.length === 0) {
+      const allLocal = inventoryService.getProducts().map((p) => {
+        const cat = SEED_CATEGORIES.find((c) => c.id === p.category_id);
+        return {
+          ...p,
+          categories: cat || p.categories,
+          category_slug: cat?.slug || p.category_slug,
+        };
+      });
+
+      products = isBudgetCollection
+        ? allLocal
+            .filter((p) => Number(p.price) <= collection.max_price)
+            .sort((a, b) => Number(a.price) - Number(b.price))
+        : allLocal.filter((p) => p.collection_id === collection.id);
+    }
+
+    const giftCards = isBudgetCollection
+      ? GIFT_CARDS.filter((gc) => Number(gc.price) <= collection.max_price)
+      : [];
+
+    return success(res, { collection, products, giftCards });
   } catch (err) {
     next(err);
   }

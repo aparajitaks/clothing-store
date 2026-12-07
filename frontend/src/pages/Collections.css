@@ -312,3 +312,238 @@
     font-size: 0.84rem;
   }
 }
+
+/* ── Budget Gift Collections & Cards ─────────────────────── */
+.collections-budget-section {
+  padding: 2rem var(--space-xl) 4rem;
+}
+
+.collections-budget-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.collections-budget-head h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  margin: 0.25rem 0 0;
+  color: var(--color-text);
+}
+
+.collections-budget-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+
+.collections-budget-card {
+  background: #ffffff;
+  border: 1px solid #e6dfd4;
+  border-radius: 10px;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.collections-budget-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(26, 23, 20, 0.08);
+}
+
+.collections-budget-card__img {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #faf6ef;
+  overflow: hidden;
+}
+
+.collections-budget-card__img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+.collections-budget-card__pill {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  background: #1a1714;
+  color: #e7c98b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.collections-budget-card__body {
+  padding: 1.2rem;
+}
+
+.collections-budget-card__body h3 {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  margin: 0 0 0.35rem;
+  color: #1a1714;
+}
+
+.collections-budget-card__body p {
+  font-size: 0.84rem;
+  color: #6b6359;
+  margin: 0 0 0.75rem;
+  line-height: 1.5;
+}
+
+.collections-budget-card__cta {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8b2635;
+}
+
+.budget-pills-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-top: 1.35rem;
+}
+
+.budget-pill {
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid #dfd3c0;
+  background: #faf6ee;
+  color: #3e352d;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.budget-pill.is-active {
+  background: #1a1714;
+  border-color: #1a1714;
+  color: #e7c98b;
+}
+
+.budget-pill--hub {
+  border-color: #8b2635;
+  color: #8b2635;
+  background: #fdf4f5;
+}
+
+.budget-gift-cards-section,
+.budget-garments-section {
+  margin: 1.5rem 0 2.5rem;
+}
+
+.budget-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 1.1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #ece3d5;
+}
+
+.budget-section-head h2 {
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  margin: 0;
+  color: #1a1714;
+}
+
+.budget-section-head span {
+  font-size: 0.78rem;
+  color: #6b6359;
+}
+
+.budget-ecards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.25rem;
+}
+
+.budget-note-banner {
+  background: #faf6ee;
+  border: 1px solid #e3d3ba;
+  border-radius: 8px;
+  padding: 1.5rem;
+  text-align: center;
+  margin: 1.5rem 0 2.5rem;
+}
+
+.budget-note-banner p {
+  max-width: 620px;
+  margin: 0 auto 1rem;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #4b4238;
+}
+
+.budget-guide-callout {
+  background: #faf6ee;
+  border: 1px solid #e3d3ba;
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin-top: 2.5rem;
+}
+
+.budget-guide-callout__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #8b2635;
+  margin-bottom: 0.45rem;
+}
+
+.budget-guide-callout h3 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.45rem;
+  margin: 0 0 0.4rem;
+  color: #1a1714;
+}
+
+.budget-guide-callout p {
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: #5b5146;
+  margin: 0 0 0.85rem;
+}
+
+.budget-guide-callout__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #1a1714;
+  text-decoration: none;
+}
+
+@media (max-width: 820px) {
+  .collections-budget-grid {
+    grid-template-columns: 1fr;
+  }
+}

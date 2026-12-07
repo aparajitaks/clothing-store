@@ -1,101 +1,155 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import {
+  buildSecretSantaAutoCoupon,
+  isGiftCardItem,
+  splitCartSubtotals,
+} from '../utils/currency';
+
+const resolveSyncedCouponState = (items, currentCoupon, autoCouponDismissed) => {
+  const { garmentSubtotal } = splitCartSubtotals(items);
+
+  if (currentCoupon) {
+    if (currentCoupon.code === 'SECRETSANTA' || currentCoupon.isAutoApplied) {
+      return garmentSubtotal >= 2000 ? buildSecretSantaAutoCoupon() : null;
+    }
+    return currentCoupon;
+  }
+
+  if (!autoCouponDismissed && garmentSubtotal >= 2000) {
+    return buildSecretSantaAutoCoupon();
+  }
+
+  return null;
+};
 
 const useCartStore = create(
   persist(
     (set, get) => ({
       items: [],
+      appliedCoupon: null,
+      autoCouponDismissed: false,
 
       addItem: (product, quantity = 1, size = null, color = null) => {
+        const selectedSize = size ?? product.sizes?.[0] ?? null;
+        const selectedColor = color ?? product.colors?.[0]?.name ?? null;
+        const imageUrl =
+          product.image_url ||
+          product.images?.[0]?.url ||
+          '/products/rust-embroidered-kurta-set/front.jpg';
+        const isGiftCard = isGiftCardItem(product);
+
         set((state) => {
-          const id = product.id || product.productId;
           const existingIndex = state.items.findIndex(
-            (i) => (i.id === id || i.productId === id) && i.size === size && i.color === color
+            (i) =>
+              i.id === product.id &&
+              (i.size || null) === (selectedSize || null) &&
+              (i.color || null) === (selectedColor || null)
           );
 
-          if (existingIndex > -1) {
-            const updated = [...state.items];
-            updated[existingIndex].quantity += quantity;
-            return { items: updated };
+          let nextItems;
+          if (existingIndex >= 0) {
+            nextItems = state.items.map((item, idx) =>
+              idx === existingIndex
+                ? { ...item, quantity: item.quantity + Math.max(1, Number(quantity || 1)) }
+                : item
+            );
+          } else {
+            nextItems = [
+              ...state.items,
+              {
+                id: product.id,
+                name: product.name,
+                slug: product.slug,
+                price: Number(product.price),
+                compare_price: product.compare_price ? Number(product.compare_price) : null,
+                image_url: imageUrl,
+                size: selectedSize,
+                color: selectedColor,
+                quantity: Math.max(1, Number(quantity || 1)),
+                is_gift_card: isGiftCard,
+              },
+            ];
           }
 
-          let imgUrl = null;
-          if (Array.isArray(product.images) && product.images.length > 0) {
-            const primary = product.images.find((img) => img.isPrimary) || product.images[0];
-            imgUrl = typeof primary === 'string' ? primary : primary?.url;
-          } else if (product.image || product.image_url) {
-            imgUrl = product.image_url || product.image;
-          }
-
-          const newItem = {
-            id,
-            productId: id,
-            name: product.name,
-            slug: product.slug,
-            price: Number(product.price),
-            compare_price: product.compare_price ? Number(product.compare_price) : null,
-            image: imgUrl,
-            image_url: imgUrl,
-            size,
-            color,
-            quantity: Math.max(1, quantity),
+          return {
+            items: nextItems,
+            appliedCoupon: resolveSyncedCouponState(
+              nextItems,
+              state.appliedCoupon,
+              state.autoCouponDismissed
+            ),
           };
-
-          return { items: [...state.items, newItem] };
         });
       },
 
       removeItem: (productId, size = null, color = null) => {
-        set((state) => ({
-          items: state.items.filter(
-            (i) => !((i.id === productId || i.productId === productId) && i.size === size && i.color === color)
-          ),
-        }));
+        set((state) => {
+          const nextItems = state.items.filter(
+            (i) =>
+              !(
+                i.id === productId &&
+                (i.size || null) === (size || null) &&
+                (i.color || null) === (color || null)
+              )
+          );
+          return {
+            items: nextItems,
+            appliedCoupon: resolveSyncedCouponState(
+              nextItems,
+              state.appliedCoupon,
+              state.autoCouponDismissed
+            ),
+          };
+        });
       },
 
       updateQuantity: (productId, quantity, size = null, color = null) => {
-        // Handle argument order (if quantity is passed first or last)
-        let qty = typeof quantity === 'number' ? quantity : 1;
-        let s = size;
-        let c = color;
-
-        // If called as (productId, size, color, quantity)
-        if (typeof color === 'number') {
-          qty = color;
-          c = size;
-          s = quantity;
-        }
-
-        if (qty < 1) {
-          get().removeItem(productId, s, c);
+        if (quantity < 1) {
+          get().removeItem(productId, size, color);
           return;
         }
-
-        set((state) => ({
-          items: state.items.map((i) =>
-            (i.id === productId || i.productId === productId) && i.size === s && i.color === c
-              ? { ...i, quantity: qty }
+        set((state) => {
+          const nextItems = state.items.map((i) =>
+            i.id === productId &&
+            (i.size || null) === (size || null) &&
+            (i.color || null) === (color || null)
+              ? { ...i, quantity: Math.max(1, Number(quantity)) }
               : i
-          ),
-        }));
+          );
+          return {
+            items: nextItems,
+            appliedCoupon: resolveSyncedCouponState(
+              nextItems,
+              state.appliedCoupon,
+              state.autoCouponDismissed
+            ),
+          };
+        });
       },
 
-      clearCart: () => set({ items: [] }),
+      clearCart: () => set({ items: [], appliedCoupon: null, autoCouponDismissed: false }),
 
-      getSubtotal: () => {
-        const items = get().items || [];
-        return items.reduce((sum, i) => sum + (Number(i.price) || 0) * (Number(i.quantity) || 1), 0);
+      setCoupon: (coupon) => set({ appliedCoupon: coupon, autoCouponDismissed: false }),
+
+      clearCoupon: ({ manualDismiss = true } = {}) =>
+        set({ appliedCoupon: null, autoCouponDismissed: manualDismiss }),
+
+      syncAutoCoupon: () => {
+        const { items, appliedCoupon, autoCouponDismissed } = get();
+        const synced = resolveSyncedCouponState(items, appliedCoupon, autoCouponDismissed);
+        if ((synced?.code || null) !== (appliedCoupon?.code || null)) {
+          set({ appliedCoupon: synced });
+        }
       },
 
-      getItemCount: () => {
-        const items = get().items || [];
-        return items.reduce((sum, i) => sum + (Number(i.quantity) || 1), 0);
-      },
+      getSubtotal: () =>
+        get().items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0),
 
-      isInCart: (productId) => {
-        const items = get().items || [];
-        return items.some((i) => i.id === productId || i.productId === productId);
-      },
+      getItemCount: () =>
+        get().items.reduce((sum, item) => sum + Number(item.quantity || 1), 0),
+
+      isInCart: (productId) => get().items.some((i) => i.id === productId),
     }),
     {
       name: 'teya-cart',

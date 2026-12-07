@@ -7,7 +7,8 @@ const taxService = require('../services/taxService');
 const paymentService = require('../services/paymentService');
 const shippingService = require('../services/shippingService');
 const emailService = require('../services/emailService');
-const { STORE_SETTINGS } = require('../data/seedData');
+const { STORE_SETTINGS, GIFT_CARDS } = require('../data/seedData');
+const { fulfillConfirmedOrder } = require('../services/orderFulfillmentService');
 
 // Fallback in-memory orders repository for testing / offline dev
 const localOrders = [];
@@ -114,29 +115,86 @@ const createOrder = async (req, res, next) => {
 
     subtotal = parseFloat(subtotal.toFixed(2));
 
-    // Calculate coupon discount
-    let discount = 0;
-    let appliedCoupon = null;
-    if (couponCode) {
-      const couponResult = couponService.validateCoupon(couponCode, subtotal);
-      if (couponResult.valid) {
-        discount = couponResult.discountAmount;
-        appliedCoupon = couponResult.code;
+    const giftCardIdSet = new Set(GIFT_CARDS.map((g) => g.id));
+    let garmentSubtotal = 0;
+    let giftCardSubtotal = 0;
+    for (const oi of orderItems) {
+      if (giftCardIdSet.has(oi.product_id)) {
+        giftCardSubtotal += Number(oi.total || 0);
+      } else {
+        garmentSubtotal += Number(oi.total || 0);
       }
     }
+    garmentSubtotal = parseFloat(garmentSubtotal.toFixed(2));
+    giftCardSubtotal = parseFloat(giftCardSubtotal.toFixed(2));
+    const isDigitalOnly = garmentSubtotal <= 0 && giftCardSubtotal > 0;
 
-    // Calculate shipping fee
-    const shippingCalc = shippingService.calculateShippingFee(subtotal - discount);
-    const shippingFee = shippingCalc.fee;
+    if (isDigitalOnly && paymentMethod.toLowerCase() === 'cod') {
+      return badRequest(res, 'Digital E-Gift Cards require online payment via Razorpay.');
+    }
+    if (giftCardSubtotal > 0 && paymentMethod.toLowerCase() === 'cod') {
+      return badRequest(res, 'Orders containing digital E-Gift Cards require online payment via Razorpay.');
+    }
 
-    // Total
+    // Validate & calculate coupon discount strictly server-side
+    let discount = 0;
+    let appliedCoupon = null;
+    if (couponCode && String(couponCode).trim()) {
+      // Peek validation first against subtotal so gift card vouchers work on any cart,
+      // while percentage/tiered promo discounts apply only to garments (not E-Gift Cards).
+      const probeResult = await couponService.validateCouponAsync(couponCode, subtotal);
+      const promoType = probeResult?.coupon?.discount_type;
+      const isPercentPromo = promoType === 'percentage' || promoType === 'tiered';
+
+      if (probeResult.valid && isPercentPromo && garmentSubtotal <= 0) {
+        return badRequest(res, 'Percentage discounts apply on apparel items only, not digital E-Gift Cards.');
+      }
+
+      const couponResult =
+        garmentSubtotal < subtotal && isPercentPromo
+          ? await couponService.validateCouponAsync(couponCode, garmentSubtotal)
+          : probeResult;
+
+      if (!couponResult.valid) {
+        return badRequest(res, couponResult.error || 'Invalid or ineligible coupon code');
+      }
+
+      discount = couponResult.discountAmount;
+      appliedCoupon = couponResult.code;
+    }
+
+    // Calculate shipping fee (free for digital-only Gift Card orders)
+    const shippingFee = isDigitalOnly
+      ? 0
+      : shippingService.calculateShippingFee(Math.max(0, subtotal - discount)).fee;
+
+    // Final payable total
     const total = parseFloat(Math.max(0, subtotal - discount + shippingFee).toFixed(2));
 
-    // Tax calculation breakdown
-    const taxBreakdown = taxService.calculateTax(orderItems, true, cleanAddress.state);
+    // Tax calculation breakdown (exclude digital multipurpose gift vouchers from apparel GST)
+    const taxableItems = orderItems.filter((oi) => !giftCardIdSet.has(oi.product_id));
+    const taxBreakdown = taxableItems.length > 0
+      ? taxService.calculateTax(taxableItems, true, cleanAddress.state)
+      : { totalTax: 0, cgst: 0, sgst: 0, igst: 0, rate: 0 };
 
     // Create unique order reference
     const orderId = `TK-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+
+    // Issue Early-Bird Pass for January New Stock launch (single-use per customer)
+    const earlyBirdCoupon = await couponService.issueEarlyBirdCoupon({
+      id: orderId,
+      user_id: req.user?.id || null,
+    });
+
+    const razorpayNotes = {
+      internal_order_id: orderId,
+      coupon_code: appliedCoupon || 'NONE',
+      discount_inr: discount.toFixed(2),
+      subtotal_inr: subtotal.toFixed(2),
+      shipping_fee_inr: shippingFee.toFixed(2),
+      total_inr: total.toFixed(2),
+      has_gift_card: giftCardSubtotal > 0 ? 'true' : 'false',
+    };
 
     // Handle Payment Provider creation
     const amountInPaise = Math.round(total * 100);
@@ -161,6 +219,7 @@ const createOrder = async (req, res, next) => {
         receiptId: orderId,
         currency: 'INR',
         isSimulated: false,
+        notes: razorpayNotes,
       });
     }
 
@@ -181,41 +240,40 @@ const createOrder = async (req, res, next) => {
       tax_breakdown: taxBreakdown,
       order_items: orderItems,
       tracking: null,
+      early_bird_coupon: earlyBirdCoupon || null,
+      gift_cards: [],
+      notes: appliedCoupon ? `Coupon ${appliedCoupon} (-₹${discount.toFixed(2)})` : earlyBirdCoupon
+        ? `Early-Bird Pass applied`
+        : null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
-    // If COD, assign tracking right away & deduct stock
-    if (paymentMethod.toLowerCase() === 'cod') {
-      orderRecord.tracking = shippingService.createShipment(orderId, cleanAddress);
-      inventoryService.deductStock(orderItems);
-      if (appliedCoupon) couponService.recordUsage(appliedCoupon);
-
-      // Trigger order confirmation email (non-fatal)
-      if (orderRecord.customer_email) {
-        Promise.resolve(emailService.sendOrderConfirmation(orderRecord, orderRecord.customer_email))
-          .catch((e) => console.warn('Order confirmation email failed:', e.message));
-      }
-    }
-
-    // Persist to Supabase if client active
+    // Persist to Supabase if client active BEFORE COD fulfillment so passes derive from final UUID
     if (supabase) {
       try {
+        const insertPayload = {
+          user_id: req.user?.id || null,
+          razorpay_order_id: paymentOrderData.orderId,
+          status: orderRecord.status,
+          subtotal,
+          shipping_fee: shippingFee,
+          discount,
+          total,
+          coupon_code: appliedCoupon || null,
+          tax_breakdown: taxBreakdown,
+          shipping_address: cleanAddress,
+          payment_method: paymentMethod,
+          notes: orderRecord.notes,
+          early_bird_coupon_code: earlyBirdCoupon ? earlyBirdCoupon.code : null,
+          early_bird_discount_percent: earlyBirdCoupon ? earlyBirdCoupon.discount_percent : null,
+          early_bird_min_order_amount: earlyBirdCoupon ? earlyBirdCoupon.min_order_amount : null,
+          early_bird_max_discount_amount: earlyBirdCoupon ? earlyBirdCoupon.max_discount_amount : null,
+        };
+
         const { data: dbOrder, error: oErr } = await supabase
           .from('orders')
-          .insert({
-            user_id: req.user?.id || null,
-            razorpay_order_id: paymentOrderData.orderId,
-            status: orderRecord.status,
-            subtotal,
-            shipping_fee: shippingFee,
-            discount,
-            total,
-            coupon_code: appliedCoupon || null,
-            tax_breakdown: taxBreakdown,
-            shipping_address: cleanAddress,
-            payment_method: paymentMethod,
-          })
+          .insert(insertPayload)
           .select()
           .single();
 
@@ -226,9 +284,15 @@ const createOrder = async (req, res, next) => {
           const isUuid = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
           const itemInsertRes = await supabase.from('order_items').insert(
             orderItems.map((oi) => ({
-              ...oi,
               order_id: dbOrder.id,
-              product_id: isUuid(oi.product_id) ? oi.product_id : null
+              product_id: isUuid(oi.product_id) ? oi.product_id : null,
+              product_name: oi.product_name,
+              product_image: oi.product_image,
+              size: oi.size,
+              color: oi.color,
+              quantity: oi.quantity,
+              unit_price: oi.unit_price,
+              total: oi.total,
             }))
           );
           if (itemInsertRes?.error) {
@@ -242,6 +306,16 @@ const createOrder = async (req, res, next) => {
 
     localOrders.unshift(orderRecord);
 
+    // If COD, fulfill order immediately (assign tracking, deduct stock, issue Early-Bird pass, send email)
+    if (paymentMethod.toLowerCase() === 'cod') {
+      await fulfillConfirmedOrder(orderRecord, {
+        supabase,
+        localOrders,
+        targetStatus: 'processing',
+        deductInventory: true,
+      });
+    }
+
     return created(res, {
       orderId: orderRecord.id,
       order: orderRecord,
@@ -251,6 +325,12 @@ const createOrder = async (req, res, next) => {
       amount: paymentOrderData.amount || amountInPaise,
       currency: paymentOrderData.currency || 'INR',
       keyId: paymentOrderData.isSimulated ? 'rzp_test_simulated' : process.env.RAZORPAY_KEY_ID,
+      subtotal,
+      discount,
+      shippingFee,
+      total,
+      couponCode: appliedCoupon,
+      notes: razorpayNotes,
     });
   } catch (err) {
     next(err);
@@ -301,6 +381,15 @@ const verifyPayment = async (req, res, next) => {
     // Idempotency: return existing confirmed state without re-deducting stock or re-sending emails
     const PAID_STATUSES = ['paid', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered'];
     if (PAID_STATUSES.includes(order.status)) {
+      if (!order.early_bird_coupon || !order.early_bird_coupon.code) {
+        await fulfillConfirmedOrder(order, {
+          supabase,
+          localOrders,
+          paymentDetails: { razorpayPaymentId, razorpaySignature },
+          targetStatus: order.status,
+          deductInventory: false,
+        });
+      }
       return success(res, {
         verified: true,
         alreadyVerified: true,
@@ -309,48 +398,27 @@ const verifyPayment = async (req, res, next) => {
         payment_id: order.razorpay_payment_id || razorpayPaymentId,
         status: order.status,
         tracking: order.tracking || null,
+        couponCode: order.coupon_code || null,
+        discount: Number(order.discount || 0),
+        early_bird_coupon: order.early_bird_coupon || null,
+        earlyBirdCoupon: order.early_bird_coupon || null,
+        gift_cards: order.gift_cards || [],
+        giftCards: order.gift_cards || [],
         message: 'Payment already verified.',
       });
     }
 
-    // Update order status to paid
-    order.status = 'paid';
-    order.razorpay_payment_id = razorpayPaymentId;
-    order.razorpay_signature = razorpaySignature;
-    order.paid_at = new Date().toISOString();
-    order.tracking = shippingService.createShipment(order.id, order.shipping_address);
-
-    // Deduct stock safely
-    inventoryService.deductStock(order.order_items || []);
-
-    // Record coupon usage if applied
-    if (order.coupon_code) {
-      couponService.recordUsage(order.coupon_code);
-    }
-
-    // Dispatch Order Confirmation Email (non-fatal)
-    const recipientEmail = order.customer_email || order.shipping_address?.email || req.user?.email;
-    if (recipientEmail) {
-      Promise.resolve(emailService.sendOrderConfirmation(order, recipientEmail))
-        .catch((e) => console.warn('Order confirmation email failed:', e.message));
-    }
+    await fulfillConfirmedOrder(order, {
+      supabase,
+      localOrders,
+      paymentDetails: { razorpayPaymentId, razorpaySignature },
+      targetStatus: 'paid',
+      deductInventory: true,
+    });
 
     if (supabase) {
       try {
-        const updateRes = await supabase
-          .from('orders')
-          .update({
-            status: 'paid',
-            razorpay_payment_id: razorpayPaymentId,
-            razorpay_signature: razorpaySignature,
-          })
-          .eq('id', order.id);
-
-        if (updateRes?.error) {
-          console.warn('Supabase order payment update failed:', updateRes.error.message);
-        }
-
-        // Concurrency-safe atomic stock decrement in Supabase
+        // Concurrency-safe atomic stock decrement in Supabase for UUID-backed garments
         const isUuid = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
         for (const item of (order.order_items || [])) {
           const pid = item.product_id || item.productId;
@@ -362,7 +430,7 @@ const verifyPayment = async (req, res, next) => {
           }
         }
       } catch (e) {
-        console.warn('Supabase order verify persistence fallback to memory:', e.message);
+        console.warn('Supabase stock RPC verify warning:', e.message);
       }
     }
 
@@ -373,6 +441,12 @@ const verifyPayment = async (req, res, next) => {
       payment_id: razorpayPaymentId,
       status: order.status,
       tracking: order.tracking,
+      couponCode: order.coupon_code || null,
+      discount: Number(order.discount || 0),
+      early_bird_coupon: order.early_bird_coupon || null,
+      earlyBirdCoupon: order.early_bird_coupon || null,
+      gift_cards: order.gift_cards || [],
+      giftCards: order.gift_cards || [],
       message: 'Payment confirmed successfully. Wardrobe dispatch initiated.',
     });
   } catch (err) {

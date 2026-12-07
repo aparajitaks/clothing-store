@@ -829,3 +829,269 @@ describe('Razorpay Webhook Handler (/api/webhooks/razorpay)', () => {
     });
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe('Early-Bird Pass, Secret Santa Tiers, Gift Cards & Budget Collections', () => {
+  const crypto = require('crypto');
+  const razorpayConfig = require('../config/razorpay');
+  const inventoryService = require('../services/inventoryService');
+  const emailService = require('../services/emailService');
+
+  const validAddress = {
+    name: 'Meera Nair',
+    phone: '9876543210',
+    line1: '42 Silk House Road',
+    city: 'Mumbai',
+    state: 'Maharashtra',
+    pincode: '400001',
+  };
+
+  const firstProduct = inventoryService.getProducts()[0]; // ₹1,784 (Rust Embroidered Kurta Set)
+  const makeGarmentItem = (qty = 1) => ({
+    productId: firstProduct.id,
+    size: firstProduct.variants?.[0]?.size || 'M',
+    color: firstProduct.variants?.[0]?.color || 'Rust Orange',
+    quantity: qty,
+  });
+
+  const signPayment = (orderId, paymentId) =>
+    crypto
+      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+      .update(`${orderId}|${paymentId}`)
+      .digest('hex');
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('SECRETSANTA validates 10% (₹2k+), 15% (₹4k+), 20% (₹6k+) and rejects < ₹2k', async () => {
+    const low = await request(app)
+      .post('/api/coupons/validate')
+      .send({ code: 'SECRETSANTA', subtotal: 1500 });
+    expect(low.status).toBe(400);
+
+    const t1 = await request(app)
+      .post('/api/coupons/validate')
+      .send({ code: 'SECRETSANTA', subtotal: 2500 });
+    expect(t1.status).toBe(200);
+    expect(t1.body.data.discountAmount).toBe(250);
+    expect(t1.body.data.effective_percent).toBe(10);
+
+    const t2 = await request(app)
+      .post('/api/coupons/validate')
+      .send({ code: 'SECRETSANTA', subtotal: 4500 });
+    expect(t2.status).toBe(200);
+    expect(t2.body.data.discountAmount).toBe(675);
+    expect(t2.body.data.effective_percent).toBe(15);
+
+    const t3 = await request(app)
+      .post('/api/coupons/validate')
+      .send({ code: 'SECRETSANTA', subtotal: 6500 });
+    expect(t3.status).toBe(200);
+    expect(t3.body.data.discountAmount).toBe(1300);
+    expect(t3.body.data.effective_percent).toBe(20);
+  });
+
+  test('SECRETSANTA percentage promo rejects gift-card-only subtotal', async () => {
+    const res = await request(app)
+      .post('/api/coupons/validate')
+      .send({ code: 'SECRETSANTA', subtotal: 2999, garmentSubtotal: 0 });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/apparel/i);
+  });
+
+  test('Order creation rejects invalid coupon with 400 (never silently zeroed)', async () => {
+    const res = await request(app)
+      .post('/api/orders/create')
+      .set(userAuth)
+      .send({
+        items: [makeGarmentItem(2)],
+        shippingAddress: validAddress,
+        couponCode: 'INVALID_SECRET_XYZ',
+      });
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
+
+  test('SECRETSANTA applies discounted amount & coupon notes to Razorpay and issues redeemable Early-Bird Pass', async () => {
+    // 3 * ₹1,784 = ₹5,352 -> 15% tier -> discount ₹802.80 -> net ₹4,549.20 -> 454920 paise
+    const qty = 3;
+    const expectedSubtotal = firstProduct.price * qty;
+    const expectedDiscount = Math.round(expectedSubtotal * 15) / 100;
+    const expectedPaise = Math.round((expectedSubtotal - expectedDiscount) * 100);
+    const fakeRzpOrderId = `order_santa_${Date.now()}`;
+    const fakePaymentId = `pay_santa_${Date.now()}`;
+
+    const createMock = jest.fn().mockResolvedValue({
+      id: fakeRzpOrderId,
+      amount: expectedPaise,
+      currency: 'INR',
+      status: 'created',
+    });
+    jest.spyOn(razorpayConfig, 'getClient').mockReturnValue({
+      orders: { create: createMock },
+    });
+    jest.spyOn(emailService, 'sendOrderConfirmation').mockResolvedValue({ success: true });
+
+    const createRes = await request(app)
+      .post('/api/orders/create')
+      .set(userAuth)
+      .send({
+        items: [makeGarmentItem(qty)],
+        shippingAddress: validAddress,
+        couponCode: 'SECRETSANTA',
+      });
+
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.data.amount).toBe(expectedPaise);
+    expect(createRes.body.data.discount).toBe(expectedDiscount);
+    expect(createRes.body.data.couponCode).toBe('SECRETSANTA');
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: expectedPaise,
+        notes: expect.objectContaining({
+          coupon_code: 'SECRETSANTA',
+          discount_inr: expectedDiscount.toFixed(2),
+        }),
+      })
+    );
+
+    const verifyRes = await request(app)
+      .post('/api/orders/verify')
+      .set(userAuth)
+      .send({
+        razorpay_order_id: fakeRzpOrderId,
+        razorpay_payment_id: fakePaymentId,
+        razorpay_signature: signPayment(fakeRzpOrderId, fakePaymentId),
+      });
+
+    expect(verifyRes.status).toBe(200);
+    const earlyBird = verifyRes.body.data.early_bird_coupon;
+    expect(earlyBird).toBeTruthy();
+    expect(earlyBird.code).toMatch(/^JANEB-[A-Z0-9]{6}$/);
+
+    // Verify deterministic pass validates & redeems cleanly on repeat order, then enforces 1-use limit
+    const ebVal = await request(app)
+      .post('/api/coupons/validate')
+      .send({ code: earlyBird.code, subtotal: 2000 });
+    expect(ebVal.status).toBe(200);
+    expect(ebVal.body.data.discountAmount).toBe(300);
+
+    const nextOrderRzp = `order_eb_redeem_${Date.now()}`;
+    const nextPayId = `pay_eb_redeem_${Date.now()}`;
+    createMock.mockResolvedValueOnce({
+      id: nextOrderRzp,
+      amount: 151640,
+      currency: 'INR',
+      status: 'created',
+    });
+
+    const repeatRes = await request(app)
+      .post('/api/orders/create')
+      .set(userAuth)
+      .send({
+        items: [makeGarmentItem(1)],
+        shippingAddress: validAddress,
+        couponCode: earlyBird.code,
+      });
+    expect(repeatRes.status).toBe(201);
+    expect(repeatRes.body.data.couponCode).toBe(earlyBird.code);
+    expect(repeatRes.body.data.discount).toBe(Math.round(firstProduct.price * 0.15 * 100) / 100);
+
+    await request(app)
+      .post('/api/orders/verify')
+      .set(userAuth)
+      .send({
+        razorpay_order_id: nextOrderRzp,
+        razorpay_payment_id: nextPayId,
+        razorpay_signature: signPayment(nextOrderRzp, nextPayId),
+      });
+
+    const exhaustedVal = await request(app)
+      .post('/api/coupons/validate')
+      .send({ code: earlyBird.code, subtotal: 2000 });
+    expect(exhaustedVal.status).toBe(400);
+  });
+
+  test('Secret Santa E-Gift Card (gc-999) waives shipping, rejects COD, and issues redeemable voucher code', async () => {
+    const codRes = await request(app)
+      .post('/api/orders/create')
+      .set(userAuth)
+      .send({
+        items: [{ productId: 'gc-999', quantity: 1 }],
+        shippingAddress: validAddress,
+        paymentMethod: 'cod',
+      });
+    expect(codRes.status).toBe(400);
+
+    const fakeRzpOrderId = `order_gc_${Date.now()}`;
+    const fakePaymentId = `pay_gc_${Date.now()}`;
+    const createMock = jest.fn().mockResolvedValue({
+      id: fakeRzpOrderId,
+      amount: 99900,
+      currency: 'INR',
+      status: 'created',
+    });
+    jest.spyOn(razorpayConfig, 'getClient').mockReturnValue({
+      orders: { create: createMock },
+    });
+    jest.spyOn(emailService, 'sendOrderConfirmation').mockResolvedValue({ success: true });
+
+    const createRes = await request(app)
+      .post('/api/orders/create')
+      .set(userAuth)
+      .send({
+        items: [{ productId: 'gc-999', quantity: 1 }],
+        shippingAddress: validAddress,
+      });
+
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.data.shippingFee).toBe(0);
+    expect(createRes.body.data.amount).toBe(99900);
+
+    const verifyRes = await request(app)
+      .post('/api/orders/verify')
+      .set(userAuth)
+      .send({
+        razorpay_order_id: fakeRzpOrderId,
+        razorpay_payment_id: fakePaymentId,
+        razorpay_signature: signPayment(fakeRzpOrderId, fakePaymentId),
+      });
+
+    expect(verifyRes.status).toBe(200);
+    expect(Array.isArray(verifyRes.body.data.gift_cards)).toBe(true);
+    expect(verifyRes.body.data.gift_cards.length).toBe(1);
+    const voucherCode = verifyRes.body.data.gift_cards[0].code;
+    expect(voucherCode).toMatch(/^SANTAGC-[A-Z0-9]{8}$/);
+
+    // Validate generated gift card voucher on checkout
+    const gcVal = await request(app)
+      .post('/api/coupons/validate')
+      .send({ code: voucherCode, subtotal: 1784 });
+    expect(gcVal.status).toBe(200);
+    expect(gcVal.body.data.discountAmount).toBe(999);
+  });
+
+  test('Budget gift collections & public offers API return accurate filtered items', async () => {
+    const col999 = await request(app).get('/api/products/collections/gifts-under-999');
+    expect(col999.status).toBe(200);
+    expect(col999.body.data.products.length).toBe(0);
+    expect(col999.body.data.giftCards.map((g) => g.id)).toEqual(['gc-500', 'gc-999']);
+
+    const col1999 = await request(app).get('/api/products/collections/gifts-under-1999');
+    expect(col1999.status).toBe(200);
+    expect(col1999.body.data.products.length).toBe(6);
+    expect(col1999.body.data.products.every((p) => Number(p.price) <= 1999)).toBe(true);
+
+    const col2999 = await request(app).get('/api/products/collections/gifts-under-2999');
+    expect(col2999.status).toBe(200);
+    expect(col2999.body.data.products.length).toBe(18);
+    expect(col2999.body.data.products.every((p) => Number(p.price) <= 2999)).toBe(true);
+
+    const offers = await request(app).get('/api/coupons/offers?subtotal=4500');
+    expect(offers.status).toBe(200);
+    expect(offers.body.data.secretSanta.appliedTier.percent).toBe(15);
+    expect(offers.body.data.earlyBirdPromo.code).toBe('JANLAUNCH15');
+    expect(offers.body.data.giftCards.length).toBe(4);
+  });
+});

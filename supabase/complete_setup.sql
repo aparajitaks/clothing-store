@@ -109,6 +109,8 @@ create table if not exists public.orders (
   payment_method        text,
   tracking              jsonb,
   notes                 text,
+  early_bird_coupon     jsonb,
+  gift_cards            jsonb,
   webhook_received_at   timestamptz,
   created_at            timestamptz not null default now(),
   updated_at            timestamptz not null default now()
@@ -203,10 +205,13 @@ create table if not exists public.webhook_events (
 create table if not exists public.coupons (
   code                text primary key,
   description         text,
-  discount_type       text not null check (discount_type in ('percentage', 'fixed', 'flat')),
+  discount_type       text not null check (discount_type in ('percentage', 'fixed', 'flat', 'tiered')),
   discount_value      numeric(10,2) not null check (discount_value >= 0),
   min_order_amount    numeric(10,2) not null default 0 check (min_order_amount >= 0),
   max_discount_amount numeric(10,2) check (max_discount_amount >= 0),
+  discount_tiers      jsonb,
+  starts_at           timestamptz,
+  metadata            jsonb not null default '{}'::jsonb,
   is_active           boolean not null default true,
   usage_limit         int,
   times_used          int not null default 0 check (times_used >= 0),

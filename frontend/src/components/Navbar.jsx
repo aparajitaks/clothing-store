@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { to: '/category/festive-kurtas',      label: 'Festive Wear' },
   { to: '/category/cotton-linen-kurtas', label: 'Cotton & Linen' },
   { to: '/collections',                  label: 'Collections' },
+  { to: '/gifts',                        label: 'Gifting' },
   { to: '/about',                        label: 'About' },
 ];
 
