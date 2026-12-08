@@ -118,7 +118,15 @@ export default function GiftsPage() {
               {BUDGET_COLLECTIONS.map((col) => (
                 <Link key={col.id} to={`/collections/${col.slug}`} className="gifts-budget-card">
                   <div className="gifts-budget-card__media">
-                    <img src={col.image_url} alt={col.name} loading="lazy" />
+                    {col.image_url ? (
+                      <img src={col.image_url} alt={col.name} loading="lazy" />
+                    ) : (
+                      <div className="budget-pass-cover">
+                        <span>TEYA COLLECTIONS</span>
+                        <strong>E-GIFT PASSES</strong>
+                        <small>₹500 &amp; ₹999</small>
+                      </div>
+                    )}
                     <span className="gifts-budget-card__cap">Under ₹{col.max_price.toLocaleString('en-IN')}</span>
                   </div>
                   <div className="gifts-budget-card__body">

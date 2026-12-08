@@ -116,35 +116,37 @@
   position: relative;
   width: 100%;
   overflow: hidden;
-  background: #F8F9FA;
+  background: linear-gradient(125deg, #faf7f2 0%, #f3ece1 100%);
+  min-height: 540px;
+  padding-top: calc(var(--nav-height, 92px) + 28px);
 }
 
 .biba-hero__picture {
   display: block;
-  width: 100%;
+  width: 50%;
+  margin-left: auto;
 }
 
 .biba-hero__image {
   width: 100%;
-  height: auto;
-  min-height: 540px;
-  max-height: 720px;
+  height: 560px;
   object-fit: cover;
-  object-position: right 20%;
+  object-position: center 12%;
   display: block;
 }
 
 .biba-hero__overlay {
   position: absolute;
   inset: 0;
+  padding-top: calc(var(--nav-height, 92px) + 28px);
   display: flex;
   align-items: center;
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.94) 0%,
-    rgba(255, 255, 255, 0.85) 36%,
-    rgba(255, 255, 255, 0.3) 65%,
-    transparent 100%
+    rgba(250, 247, 242, 0.98) 0%,
+    rgba(250, 247, 242, 0.92) 45%,
+    rgba(250, 247, 242, 0.25) 62%,
+    transparent 82%
   );
 }
 
@@ -200,7 +202,7 @@
 
 .biba-cat-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1.25rem;
 }
 
@@ -400,21 +402,20 @@
   position: relative;
   width: 100%;
   overflow: hidden;
-  background: #1A1A1A;
+  background: #161310;
 }
 
 .biba-mid-banner__picture {
   display: block;
-  width: 100%;
+  width: 48%;
+  margin-left: auto;
 }
 
 .biba-mid-banner img {
   width: 100%;
-  height: auto;
-  min-height: 380px;
-  max-height: 520px;
+  height: 480px;
   object-fit: cover;
-  object-position: center 30%;
+  object-position: center 15%;
   display: block;
 }
 
@@ -425,9 +426,10 @@
   align-items: center;
   background: linear-gradient(
     to right,
-    rgba(10, 8, 6, 0.92) 0%,
-    rgba(10, 8, 6, 0.68) 50%,
-    rgba(10, 8, 6, 0.22) 100%
+    rgba(22, 19, 16, 0.98) 0%,
+    rgba(22, 19, 16, 0.92) 48%,
+    rgba(22, 19, 16, 0.25) 72%,
+    transparent 100%
   );
 }
 
@@ -668,13 +670,13 @@
 /* ── RESPONSIVE BREAKPOINTS ──────────────────────────────── */
 @media (max-width: 1400px) {
   .biba-cat-grid {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 
 @media (max-width: 1200px) {
   .biba-cat-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
   .biba-trends-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -683,7 +685,7 @@
 
 @media (max-width: 1024px) {
   .biba-cat-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 1rem;
   }
 }
@@ -705,10 +707,24 @@
   .biba-section-head {
     margin-bottom: 1.75rem;
   }
+  .biba-hero__picture {
+    width: 100%;
+    margin-left: 0;
+  }
   .biba-hero__image {
+    height: auto;
     min-height: 460px;
     max-height: 540px;
-    object-position: 70% center;
+    object-position: center 16%;
+  }
+  .biba-mid-banner__picture {
+    width: 100%;
+    margin-left: 0;
+  }
+  .biba-mid-banner img {
+    height: auto;
+    min-height: 340px;
+    object-position: center 16%;
   }
   .biba-hero__overlay {
     padding-top: calc(var(--nav-height, 78px) + 2.5rem);

@@ -13,7 +13,6 @@ const CATEGORIES = [
   { slug: 'kurta-sets', label: 'Kurta Sets' },
   { slug: 'everyday-kurtas', label: 'Kurtas & Tops' },
   { slug: 'festive-kurtas', label: 'Festive Wear' },
-  { slug: 'cotton-linen-kurtas', label: 'Cotton & Linen' },
   { slug: 'printed-kurtas', label: 'Artisan Prints' },
 ];
 

@@ -78,7 +78,7 @@ const createProduct = async (req, res, next) => {
       description,
       price: Number(price),
       compare_price: compare_price ? Number(compare_price) : null,
-      images: images || [{ url: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=800', isPrimary: true }],
+      images: images || [{ url: '/products/rust-embroidered-kurta-set/front.jpg', isPrimary: true }],
       sizes: sizes || ['S', 'M', 'L'],
       colors: colors || [{ name: 'Ivory Cream', hex: '#FDFBF7' }],
       stock: Number(stock || 10),

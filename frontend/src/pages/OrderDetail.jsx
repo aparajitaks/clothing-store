@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import OfferPassesBanner from '../components/OfferPassesBanner';
+import CartItemThumb from '../components/CartItemThumb';
 import { motion } from 'framer-motion';
 import { Package, Truck, CheckCircle, Clock, RotateCcw, AlertCircle } from 'lucide-react';
 import api from '../lib/axios';
@@ -151,9 +152,7 @@ export default function OrderDetailPage() {
             <ul className="order-items-list">
               {(order.order_items || order.items || []).map((item) => (
                 <li key={item.id || item.product_id} className="order-item">
-                  {item.product_image && (
-                    <img src={item.product_image} alt={item.product_name} className="order-item__image" />
-                  )}
+                  <CartItemThumb item={item} className="order-item__image" />
                   <div className="order-item__info">
                     <p className="order-item__name">{item.product_name || item.name}</p>
                     <p className="order-item__meta">

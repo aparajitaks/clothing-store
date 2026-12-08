@@ -138,7 +138,15 @@ export default function CollectionsPage() {
           {BUDGET_COLLECTIONS.map((col) => (
             <Link key={col.id} to={`/collections/${col.slug}`} className="collections-budget-card">
               <div className="collections-budget-card__img">
-                <img src={col.image_url} alt={col.name} loading="lazy" />
+                {col.image_url ? (
+                  <img src={col.image_url} alt={col.name} loading="lazy" />
+                ) : (
+                  <div className="budget-pass-cover">
+                    <span>TEYA COLLECTIONS</span>
+                    <strong>E-GIFT PASSES</strong>
+                    <small>₹500 &amp; ₹999</small>
+                  </div>
+                )}
                 <span className="collections-budget-card__pill">
                   Under ₹{col.max_price.toLocaleString('en-IN')}
                 </span>

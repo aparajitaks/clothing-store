@@ -361,286 +361,286 @@ export default function CheckoutPage() {
     <>
       <SEO title="Secure Checkout" canonical="/checkout" noIndex />
       <div className="checkout-page container">
-      <div className="checkout-header">
-        <h1 className="checkout-title">Express Checkout</h1>
-        <div className="checkout-secure-badge">
-          <Lock size={15} /> 256-Bit SSL Encrypted
-        </div>
-      </div>
-
-      {errorMsg && (
-        <div className="checkout-alert">
-          <AlertCircle size={18} />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
-      <form onSubmit={handlePayment} className="checkout-grid">
-        {/* Left: Shipping Details */}
-        <div className="checkout-form-section">
-          <div className="checkout-card">
-            <h2 className="card-title">1. Delivery Address</h2>
-            <p className="card-sub">Please enter the destination address for bespoke courier delivery.</p>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label>Recipient Full Name *</label>
-                <input
-                  type="text"
-                  name="name"
-                  required
-                  placeholder="e.g. Sabina Verma"
-                  value={shippingAddress.name}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Contact Phone Number *</label>
-                <input
-                  type="tel"
-                  name="phone"
-                  required
-                  placeholder="+91 98765 43210"
-                  value={shippingAddress.phone}
-                  onChange={handleChange}
-                />
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label>Street Address / Flat / Floor *</label>
-              <input
-                type="text"
-                name="line1"
-                required
-                placeholder="Apartment 402, Signature Towers, Lotus Boulevard"
-                value={shippingAddress.line1}
-                onChange={handleChange}
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Landmark / Suite (Optional)</label>
-              <input
-                type="text"
-                name="line2"
-                placeholder="Near Club House"
-                value={shippingAddress.line2}
-                onChange={handleChange}
-              />
-            </div>
-
-            <div className="form-row-3">
-              <div className="form-group">
-                <label>City *</label>
-                <input
-                  type="text"
-                  name="city"
-                  required
-                  placeholder="Mumbai"
-                  value={shippingAddress.city}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>State *</label>
-                <input
-                  type="text"
-                  name="state"
-                  required
-                  placeholder="Maharashtra"
-                  value={shippingAddress.state}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>PIN Code *</label>
-                <input
-                  type="text"
-                  name="pincode"
-                  required
-                  placeholder="400001"
-                  value={shippingAddress.pincode}
-                  onChange={handleChange}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="checkout-card">
-            <h2 className="card-title">2. Payment Method</h2>
-            <div className="payment-option selected">
-              <div className="payment-radio" />
-              <div className="payment-details">
-                <strong>Razorpay Standard Checkout</strong>
-                <p>UPI, Credit/Debit Cards (Visa, Mastercard, Amex), NetBanking, Cred & Wallets.</p>
-              </div>
-              <ShieldCheck size={20} color="#C9A96E" />
-            </div>
+        <div className="checkout-header">
+          <h1 className="checkout-title">Express Checkout</h1>
+          <div className="checkout-secure-badge">
+            <Lock size={15} /> 256-Bit SSL Encrypted
           </div>
         </div>
 
-        {/* Right: Order Review */}
-        <div className="checkout-summary-section">
-          <div className="checkout-summary-card">
-            <h3 className="summary-title">Order Review</h3>
+        {errorMsg && (
+          <div className="checkout-alert">
+            <AlertCircle size={18} />
+            <span>{errorMsg}</span>
+          </div>
+        )}
 
-            <div className="checkout-items-list">
-              {items.map((item) => (
-                <div key={`${item.id}-${item.size}-${item.color}`} className="checkout-item-mini">
-                  <img
-                    src={item.image_url || '/products/rust-embroidered-kurta-set/front.jpg'}
-                    alt={item.name}
-                    srcSet={buildSrcSet(item.image_url || '/products/rust-embroidered-kurta-set/front.jpg')}
-                    sizes={CART_THUMB_SIZES}
-                    onError={(e) => handleImageError(e, item.image_url || '/products/rust-embroidered-kurta-set/front.jpg')}
+        <form onSubmit={handlePayment} className="checkout-grid">
+          {/* Left: Shipping Details */}
+          <div className="checkout-form-section">
+            <div className="checkout-card">
+              <h2 className="card-title">1. Delivery Address</h2>
+              <p className="card-sub">Please enter the destination address for bespoke courier delivery.</p>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Recipient Full Name *</label>
+                  <input
+                    type="text"
+                    name="name"
+                    required
+                    placeholder="e.g. Sabina Verma"
+                    value={shippingAddress.name}
+                    onChange={handleChange}
                   />
-                  <div className="checkout-item-meta">
-                    <span className="checkout-item-name">{item.name}</span>
-                    <span className="checkout-item-variant">
-                      Qty: {item.quantity} {item.size ? `| Size: ${item.size}` : ''}
-                    </span>
-                    <span className="checkout-item-price">
-                      ₹{(item.price * item.quantity).toLocaleString('en-IN')}
-                    </span>
-                  </div>
                 </div>
-              ))}
+
+                <div className="form-group">
+                  <label>Contact Phone Number *</label>
+                  <input
+                    type="tel"
+                    name="phone"
+                    required
+                    placeholder="+91 98765 43210"
+                    value={shippingAddress.phone}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Street Address / Flat / Floor *</label>
+                <input
+                  type="text"
+                  name="line1"
+                  required
+                  placeholder="Apartment 402, Signature Towers, Lotus Boulevard"
+                  value={shippingAddress.line1}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Landmark / Suite (Optional)</label>
+                <input
+                  type="text"
+                  name="line2"
+                  placeholder="Near Club House"
+                  value={shippingAddress.line2}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="form-row-3">
+                <div className="form-group">
+                  <label>City *</label>
+                  <input
+                    type="text"
+                    name="city"
+                    required
+                    placeholder="Mumbai"
+                    value={shippingAddress.city}
+                    onChange={handleChange}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>State *</label>
+                  <input
+                    type="text"
+                    name="state"
+                    required
+                    placeholder="Maharashtra"
+                    value={shippingAddress.state}
+                    onChange={handleChange}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>PIN Code *</label>
+                  <input
+                    type="text"
+                    name="pincode"
+                    required
+                    placeholder="400001"
+                    value={shippingAddress.pincode}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="summary-divider" />
-
-            <SecretSantaProgress
-              compact
-              garmentSubtotal={garmentSubtotal}
-              giftCardSubtotal={giftCardSubtotal}
-              appliedCoupon={appliedCoupon}
-              onApplySecretSanta={() => {
-                setCoupon(buildSecretSantaAutoCoupon());
-                setCouponCode('SECRETSANTA');
-                toast.success('Secret Santa tiered discount applied!');
-              }}
-            />
-
-            <div className="summary-row">
-              <span>Subtotal</span>
-              <span>₹{subtotal.toLocaleString('en-IN')}</span>
+            <div className="checkout-card">
+              <h2 className="card-title">2. Payment Method</h2>
+              <div className="payment-option selected">
+                <div className="payment-radio" />
+                <div className="payment-details">
+                  <strong>Razorpay Standard Checkout</strong>
+                  <p>UPI, Credit/Debit Cards (Visa, Mastercard, Amex), NetBanking, Cred & Wallets.</p>
+                </div>
+                <ShieldCheck size={20} color="#C9A96E" />
+              </div>
             </div>
+          </div>
 
-            <div className="summary-row">
-              <span>{isDigitalOnly ? 'Digital Delivery' : 'Express Delivery'}</span>
-              <span>{shipping === 0 ? <strong style={{ color: '#2D6A4F' }}>FREE</strong> : `₹${shipping}`}</span>
-            </div>
+          {/* Right: Order Review */}
+          <div className="checkout-summary-section">
+            <div className="checkout-summary-card">
+              <h3 className="summary-title">Order Review</h3>
 
-            {/* Coupon input or badge
+              <div className="checkout-items-list">
+                {items.map((item) => (
+                  <div key={`${item.id}-${item.size}-${item.color}`} className="checkout-item-mini">
+                    <img
+                      src={item.image_url || '/products/rust-embroidered-kurta-set/front.jpg'}
+                      alt={item.name}
+                      srcSet={buildSrcSet(item.image_url || '/products/rust-embroidered-kurta-set/front.jpg')}
+                      sizes={CART_THUMB_SIZES}
+                      onError={(e) => handleImageError(e, item.image_url || '/products/rust-embroidered-kurta-set/front.jpg')}
+                    />
+                    <div className="checkout-item-meta">
+                      <span className="checkout-item-name">{item.name}</span>
+                      <span className="checkout-item-variant">
+                        Qty: {item.quantity} {item.size ? `| Size: ${item.size}` : ''}
+                      </span>
+                      <span className="checkout-item-price">
+                        ₹{(item.price * item.quantity).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="summary-divider" />
+
+              <SecretSantaProgress
+                compact
+                garmentSubtotal={garmentSubtotal}
+                giftCardSubtotal={giftCardSubtotal}
+                appliedCoupon={appliedCoupon}
+                onApplySecretSanta={() => {
+                  setCoupon(buildSecretSantaAutoCoupon());
+                  setCouponCode('SECRETSANTA');
+                  toast.success('Secret Santa tiered discount applied!');
+                }}
+              />
+
+              <div className="summary-row">
+                <span>Subtotal</span>
+                <span>₹{subtotal.toLocaleString('en-IN')}</span>
+              </div>
+
+              <div className="summary-row">
+                <span>{isDigitalOnly ? 'Digital Delivery' : 'Express Delivery'}</span>
+                <span>{shipping === 0 ? <strong style={{ color: '#2D6A4F' }}>FREE</strong> : `₹${shipping}`}</span>
+              </div>
+
+              {/* Coupon input or badge
                  NOTE: NOT a <form> — it is a <div> to avoid nesting inside the
                  outer payment <form> which caused the blackout on Apply click */}
-            {!appliedCoupon ? (
-              <>
-                <div className="promo-form">
-                  <div className="promo-input-wrap">
-                    <Tag size={15} className="promo-icon" />
-                    <input
-                      type="text"
-                      placeholder="Coupon or Gift Card code"
-                      value={couponCode}
-                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                      onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon(e)}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="promo-btn"
-                    disabled={couponLoading}
-                    onClick={handleApplyCoupon}
-                  >
-                    {couponLoading ? <Loader2 size={13} className="spinner" /> : 'Apply'}
-                  </button>
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.45rem' }}>
-                  {['SECRETSANTA', 'WELCOME10', 'JANLAUNCH15'].map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => applyCodeDirect(c)}
-                      disabled={couponLoading}
-                      style={{
-                        fontSize: '0.68rem',
-                        padding: '0.18rem 0.45rem',
-                        border: '1px dashed #c9a96e',
-                        borderRadius: '4px',
-                        background: '#faf6ef',
-                        color: '#5c4932',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="checkout-coupon-badge">
-                <span className="checkout-coupon-code">
-                  <Tag size={13} /> {appliedCoupon.code}
-                  {activePercent ? ` (${activePercent}% off)` : ''} — −₹{discountAmount.toLocaleString('en-IN')}
-                </span>
-                <button type="button" className="coupon-remove-btn" onClick={handleRemoveCoupon} aria-label="Remove coupon">
-                  <X size={13} />
-                </button>
-              </div>
-            )}
-
-            {discountAmount > 0 && (
-              <div className="summary-row summary-discount">
-                <span>Coupon Savings</span>
-                <span style={{ color: '#2D6A4F', fontWeight: 700 }}>−₹{discountAmount.toLocaleString('en-IN')}</span>
-              </div>
-            )}
-
-            {/* GST breakdown */}
-            {garmentSubtotal > 0 && (
-              <div className="checkout-gst-row">
-                <span>GST ({(gstRate * 100).toFixed(0)}% incl.)</span>
-                <span>₹{gstInclusive.toLocaleString('en-IN')}</span>
-              </div>
-            )}
-
-            <div className="summary-divider" />
-
-            <div className="summary-row summary-total">
-              <span>Total Payable</span>
-              <span>₹{total.toLocaleString('en-IN')}</span>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary btn-block checkout-pay-btn"
-            >
-              {loading ? (
+              {!appliedCoupon ? (
                 <>
-                  <Loader2 size={18} className="spinner" />
-                  Processing Order...
+                  <div className="promo-form">
+                    <div className="promo-input-wrap">
+                      <Tag size={15} className="promo-icon" />
+                      <input
+                        type="text"
+                        placeholder="Coupon or Gift Card code"
+                        value={couponCode}
+                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon(e)}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="promo-btn"
+                      disabled={couponLoading}
+                      onClick={handleApplyCoupon}
+                    >
+                      {couponLoading ? <Loader2 size={13} className="spinner" /> : 'Apply'}
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.45rem' }}>
+                    {['SECRETSANTA', 'WELCOME10', 'JANLAUNCH15'].map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => applyCodeDirect(c)}
+                        disabled={couponLoading}
+                        style={{
+                          fontSize: '0.68rem',
+                          padding: '0.18rem 0.45rem',
+                          border: '1px dashed #c9a96e',
+                          borderRadius: '4px',
+                          background: '#faf6ef',
+                          color: '#5c4932',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
                 </>
               ) : (
-                <>
-                  Pay Securely ₹{total.toLocaleString('en-IN')} <ArrowRight size={18} />
-                </>
+                <div className="checkout-coupon-badge">
+                  <span className="checkout-coupon-code">
+                    <Tag size={13} /> {appliedCoupon.code}
+                    {activePercent ? ` (${activePercent}% off)` : ''} — −₹{discountAmount.toLocaleString('en-IN')}
+                  </span>
+                  <button type="button" className="coupon-remove-btn" onClick={handleRemoveCoupon} aria-label="Remove coupon">
+                    <X size={13} />
+                  </button>
+                </div>
               )}
-            </button>
 
-            <div className="checkout-trust-note">
-              <Truck size={16} />
-              <span>Free returns within 7 days. Authentic handcrafted luxury.</span>
+              {discountAmount > 0 && (
+                <div className="summary-row summary-discount">
+                  <span>Coupon Savings</span>
+                  <span style={{ color: '#2D6A4F', fontWeight: 700 }}>−₹{discountAmount.toLocaleString('en-IN')}</span>
+                </div>
+              )}
+
+              {/* GST breakdown */}
+              {garmentSubtotal > 0 && (
+                <div className="checkout-gst-row">
+                  <span>GST ({(gstRate * 100).toFixed(0)}% incl.)</span>
+                  <span>₹{gstInclusive.toLocaleString('en-IN')}</span>
+                </div>
+              )}
+
+              <div className="summary-divider" />
+
+              <div className="summary-row summary-total">
+                <span>Total Payable</span>
+                <span>₹{total.toLocaleString('en-IN')}</span>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-primary btn-block checkout-pay-btn"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={18} className="spinner" />
+                    Processing Order...
+                  </>
+                ) : (
+                  <>
+                    Pay Securely ₹{total.toLocaleString('en-IN')} <ArrowRight size={18} />
+                  </>
+                )}
+              </button>
+
+              <div className="checkout-trust-note">
+                <Truck size={16} />
+                <span>Free returns within 7 days. Authentic handcrafted luxury.</span>
+              </div>
             </div>
           </div>
-        </div>
-      </form>
-    </div>
+        </form>
+      </div>
     </>
   );
 }

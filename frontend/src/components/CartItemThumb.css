@@ -1,0 +1,17 @@
+.gc-mini-thumb {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  background: linear-gradient(135deg, #1e1b18 0%, #3a2e24 100%);
+  color: #e7c98b;
+  border: 1px solid #c9a96e;
+  border-radius: 6px;
+  min-width: 60px;
+  min-height: 76px;
+  flex-shrink: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: 0.78rem;
+}

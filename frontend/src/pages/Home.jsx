@@ -34,12 +34,6 @@ const BIBA_CATEGORIES = [
     image: '/products/champagne-gold-zari-kurta-set/front.jpg',
   },
   {
-    name: 'Cotton & Linen',
-    slug: 'cotton-linen-kurtas',
-    subtitle: 'Pure Breathable Textures',
-    image: '/products/botanical-printed-pink-kurta-set/front.jpg',
-  },
-  {
     name: 'Artisan Prints',
     slug: 'printed-kurtas',
     subtitle: 'Hand-Block & Kalamkari Weaves',
@@ -97,15 +91,14 @@ export default function HomePage() {
           <picture className="biba-hero__picture">
             <source
               media="(max-width: 768px)"
-              srcSet="/biba_hero_m.jpg"
-            />
-            <source
-              media="(min-width: 769px)"
-              srcSet="/biba_hero.jpg"
+              srcSet={buildSrcSet('/products/rust-embroidered-kurta-set/front.jpg')}
             />
             <img
-              src="/biba_hero.jpg"
-              alt="TEYA COLLECTIONS Autumn Winter Collection"
+              src="/products/rust-embroidered-kurta-set/front.jpg"
+              srcSet={buildSrcSet('/products/rust-embroidered-kurta-set/front.jpg')}
+              sizes="(max-width: 768px) 100vw, 52vw"
+              onError={(e) => handleImageError(e, '/products/rust-embroidered-kurta-set/front.jpg')}
+              alt="TEYA COLLECTIONS Rust Embroidered Kurta Set"
               className="biba-hero__image"
             />
           </picture>
@@ -220,7 +213,7 @@ export default function HomePage() {
               transition={{ duration: 0.6 }}
               className="biba-spotlight__col"
             >
-              <Link to="/category/cotton-linen-kurtas" className="biba-spotlight__card">
+              <Link to="/category/everyday-kurtas" className="biba-spotlight__card">
                 <div className="biba-spotlight__img-box">
                   <img
                     src="/products/sage-olive-mirrorwork-kurta-set/front.jpg"
@@ -268,17 +261,12 @@ export default function HomePage() {
         {/* ── 5. FULL-WIDTH MID-PAGE EDITORIAL BANNER ─────────────── */}
         <section className="biba-mid-banner">
           <picture className="biba-mid-banner__picture">
-            <source
-              media="(max-width: 768px)"
-              srcSet="/biba_hero_m.jpg"
-            />
-            <source
-              media="(min-width: 769px)"
-              srcSet="/biba_hero.jpg"
-            />
             <img
-              src="/biba_hero.jpg"
-              alt="Artisanal Heritage Weaves"
+              src="/products/champagne-gold-zari-kurta-set/front.jpg"
+              srcSet={buildSrcSet('/products/champagne-gold-zari-kurta-set/front.jpg')}
+              sizes="(max-width: 768px) 100vw, 48vw"
+              onError={(e) => handleImageError(e, '/products/champagne-gold-zari-kurta-set/front.jpg')}
+              alt="Champagne Gold Zari Embroidered Kurta Set"
               loading="lazy"
             />
           </picture>
@@ -332,7 +320,15 @@ export default function HomePage() {
             {BUDGET_COLLECTIONS.map((col) => (
               <Link key={col.id} to={`/collections/${col.slug}`} className="biba-gifting__card">
                 <div className="biba-gifting__img">
-                  <img src={col.image_url} alt={col.name} loading="lazy" />
+                  {col.image_url ? (
+                    <img src={col.image_url} alt={col.name} loading="lazy" />
+                  ) : (
+                    <div className="budget-pass-cover">
+                      <span>TEYA COLLECTIONS</span>
+                      <strong>E-GIFT PASSES</strong>
+                      <small>₹500 &amp; ₹999</small>
+                    </div>
+                  )}
                   <span className="biba-gifting__cap">Under ₹{col.max_price.toLocaleString('en-IN')}</span>
                 </div>
                 <div className="biba-gifting__meta">

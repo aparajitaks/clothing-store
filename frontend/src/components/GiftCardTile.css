@@ -14,33 +14,107 @@
 }
 
 .gc-tile__art {
-  position: relative;
   background: #faf6f0;
   padding: 0.75rem;
 }
 
-.gc-tile__art img {
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: 8px;
+.gc-pass-card {
+  border-radius: 10px;
+  padding: 0.65rem;
+  color: #f9f5f0;
+  aspect-ratio: 16 / 10;
+  display: flex;
 }
 
-.gc-tile__badge {
-  position: absolute;
-  top: 1.25rem;
-  left: 1.25rem;
+.gc-pass-card--crimson {
+  background: linear-gradient(135deg, #6b1d26 0%, #8b2635 55%, #3e1016 100%);
+}
+
+.gc-pass-card--obsidian {
+  background: linear-gradient(135deg, #1e1b18 0%, #2d251e 55%, #14110e 100%);
+}
+
+.gc-pass-card--emerald {
+  background: linear-gradient(135deg, #143326 0%, #1d4a37 55%, #0f261c 100%);
+}
+
+.gc-pass-card--plum {
+  background: linear-gradient(135deg, #35142e 0%, #4d1e42 55%, #220c1e 100%);
+}
+
+.gc-pass-card__frame {
+  border: 1px solid rgba(231, 201, 139, 0.6);
+  border-radius: 7px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.gc-pass-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gc-pass-card__brand {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  color: #e7c98b;
+  font-weight: 600;
+}
+
+.gc-pass-card__pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.24rem 0.6rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #8b2635;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  gap: 0.25rem;
+  font-size: 0.64rem;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #f9f5f0;
+  font-weight: 600;
+}
+
+.gc-pass-card__mid {
+  margin: 0.45rem 0;
+}
+
+.gc-pass-card__label {
+  display: block;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: 0.95rem;
+  color: #efe2cb;
+}
+
+.gc-pass-card__amount {
+  display: block;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 2.3rem;
+  font-weight: 600;
+  line-height: 1.05;
+  color: #e7c98b;
+}
+
+.gc-pass-card__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  color: rgba(249, 245, 240, 0.85);
+}
+
+.gc-pass-card__icon {
+  color: #e7c98b;
+  flex-shrink: 0;
 }
 
 .gc-tile__body {

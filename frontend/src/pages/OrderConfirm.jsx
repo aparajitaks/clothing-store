@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import OfferPassesBanner from '../components/OfferPassesBanner';
+import CartItemThumb from '../components/CartItemThumb';
 import { CheckCircle2, Package, Truck, ArrowRight, Clock, ShoppingBag } from 'lucide-react';
 import api from '../lib/axios';
 import { supabase } from '../lib/supabase';
@@ -118,10 +119,7 @@ export default function OrderConfirmPage() {
             <div className="confirm-items-list">
               {order.order_items.map((item, idx) => (
                 <div key={idx} className="confirm-item-row">
-                  <img
-                    src={item.product_image || '/products/rust-embroidered-kurta-set/front.jpg'}
-                    alt={item.product_name}
-                  />
+                  <CartItemThumb item={item} />
                   <div className="confirm-item-info">
                     <h5>{item.product_name}</h5>
                     <span>Qty: {item.quantity} {item.size ? `· Size ${item.size}` : ''}</span>

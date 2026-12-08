@@ -6,7 +6,7 @@ import useCartStore from '../store/cartStore';
 import api from '../lib/axios';
 import SEO from '../components/SEO';
 import SecretSantaProgress from '../components/SecretSantaProgress';
-import { buildSrcSet, handleImageError, CART_THUMB_SIZES } from '../utils/images';
+import CartItemThumb from '../components/CartItemThumb';
 import { getCouponDisplayPercent, isGiftCardItem } from '../utils/currency';
 import { buildSecretSantaAutoCoupon, computeCartPricing, validateAndBuildCoupon } from '../utils/couponHelper';
 import './Cart.css';
@@ -124,14 +124,7 @@ export default function CartPage() {
                 return (
                   <div key={key} className="cart-row">
                     <div className="cart-row__product">
-                      <img
-                        src={item.image_url || '/products/rust-embroidered-kurta-set/front.jpg'}
-                        alt={item.name}
-                        className="cart-row__img"
-                        srcSet={buildSrcSet(item.image_url || '/products/rust-embroidered-kurta-set/front.jpg')}
-                        sizes={CART_THUMB_SIZES}
-                        onError={(e) => handleImageError(e, item.image_url || '/products/rust-embroidered-kurta-set/front.jpg')}
-                      />
+                      <CartItemThumb item={item} className="cart-row__img" />
                       <div className="cart-row__meta">
                         <Link
                           to={isGiftCardItem(item) ? '/gifts#gift-cards' : `/product/${item.slug}`}

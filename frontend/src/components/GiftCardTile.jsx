@@ -1,9 +1,16 @@
 import { useNavigate } from 'react-router-dom';
-import { ShoppingBag, Zap, Gift } from 'lucide-react';
+import { ShoppingBag, Zap, Gift, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useCartStore from '../store/cartStore';
 import useUIStore from '../store/uiStore';
 import './GiftCardTile.css';
+
+const VARIANT_CLASSES = {
+  'gc-500': 'gc-pass-card--crimson',
+  'gc-999': 'gc-pass-card--obsidian',
+  'gc-1999': 'gc-pass-card--emerald',
+  'gc-2999': 'gc-pass-card--plum',
+};
 
 export default function GiftCardTile({ card }) {
   const addItem = useCartStore((s) => s.addItem);
@@ -21,18 +28,33 @@ export default function GiftCardTile({ card }) {
     navigate('/checkout');
   };
 
+  const variantClass = VARIANT_CLASSES[card.id] || 'gc-pass-card--obsidian';
+
   return (
     <div className="gc-tile">
       <div className="gc-tile__art">
-        <img
-          src={card.image_url || card.images?.[0]?.url}
-          alt={card.name}
-          loading="lazy"
-        />
-        <span className="gc-tile__badge">
-          <Gift size={12} /> Instant E-Gift Card
-        </span>
+        <div className={`gc-pass-card ${variantClass}`}>
+          <div className="gc-pass-card__frame">
+            <div className="gc-pass-card__top">
+              <span className="gc-pass-card__brand">TEYA COLLECTIONS</span>
+              <span className="gc-pass-card__pill">
+                <Sparkles size={11} /> E-Gift Pass
+              </span>
+            </div>
+            <div className="gc-pass-card__mid">
+              <span className="gc-pass-card__label">Secret Santa Privilege</span>
+              <strong className="gc-pass-card__amount">
+                ₹{Number(card.price).toLocaleString('en-IN')}
+              </strong>
+            </div>
+            <div className="gc-pass-card__foot">
+              <span>Instant Digital Voucher Code • Zero Shipping</span>
+              <Gift size={16} className="gc-pass-card__icon" />
+            </div>
+          </div>
+        </div>
       </div>
+
       <div className="gc-tile__body">
         <div className="gc-tile__top">
           <h3 className="gc-tile__name">{card.name}</h3>

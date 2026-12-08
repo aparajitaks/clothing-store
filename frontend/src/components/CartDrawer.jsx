@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import useCartStore from '../store/cartStore';
 import useUIStore from '../store/uiStore';
 import SecretSantaProgress from './SecretSantaProgress';
-import { buildSrcSet, handleImageError, CART_THUMB_SIZES } from '../utils/images';
+import CartItemThumb from './CartItemThumb';
 import { buildSecretSantaAutoCoupon, computeCartPricing } from '../utils/couponHelper';
 import './CartDrawer.css';
 
@@ -97,14 +97,7 @@ export default function CartDrawer() {
                   const key = `${item.id}-${item.size || ''}-${item.color || ''}`;
                   return (
                     <div key={key} className="cart-item">
-                      <img
-                        src={item.image_url || '/products/rust-embroidered-kurta-set/front.jpg'}
-                        alt={item.name}
-                        className="cart-item__image"
-                        srcSet={buildSrcSet(item.image_url || '/products/rust-embroidered-kurta-set/front.jpg')}
-                        sizes={CART_THUMB_SIZES}
-                        onError={(e) => handleImageError(e, item.image_url || '/products/rust-embroidered-kurta-set/front.jpg')}
-                      />
+                      <CartItemThumb item={item} className="cart-item__image" />
                       <div className="cart-item__info">
                         <div className="cart-item__top">
                           <h4 className="cart-item__name">{item.name}</h4>

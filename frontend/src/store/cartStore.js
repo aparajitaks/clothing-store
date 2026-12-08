@@ -33,11 +33,12 @@ const useCartStore = create(
       addItem: (product, quantity = 1, size = null, color = null) => {
         const selectedSize = size ?? product.sizes?.[0] ?? null;
         const selectedColor = color ?? product.colors?.[0]?.name ?? null;
-        const imageUrl =
-          product.image_url ||
-          product.images?.[0]?.url ||
-          '/products/rust-embroidered-kurta-set/front.jpg';
         const isGiftCard = isGiftCardItem(product);
+        const imageUrl = isGiftCard
+          ? null
+          : product.image_url ||
+            product.images?.[0]?.url ||
+            '/products/rust-embroidered-kurta-set/front.jpg';
 
         set((state) => {
           const existingIndex = state.items.findIndex(
@@ -112,8 +113,8 @@ const useCartStore = create(
         set((state) => {
           const nextItems = state.items.map((i) =>
             i.id === productId &&
-            (i.size || null) === (size || null) &&
-            (i.color || null) === (color || null)
+              (i.size || null) === (size || null) &&
+              (i.color || null) === (color || null)
               ? { ...i, quantity: Math.max(1, Number(quantity)) }
               : i
           );

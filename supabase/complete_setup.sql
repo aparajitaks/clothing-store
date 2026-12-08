@@ -374,11 +374,10 @@ create policy "webhook_events_none" on public.webhook_events for all using (fals
 
 -- 18. INITIAL SEED DATA
 insert into public.categories (id, name, slug, description, image_url, sort_order) values
-  ('11111111-0000-0000-0000-000000000001', 'Dresses',      'dresses',     'Elegant dresses for every occasion', 'https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=800', 1),
-  ('11111111-0000-0000-0000-000000000002', 'Tops',         'tops',        'Timeless tops and blouses',          'https://images.unsplash.com/photo-1571945153237-4929e783af4a?w=800', 2),
-  ('11111111-0000-0000-0000-000000000003', 'Bottoms',      'bottoms',     'Trousers, skirts and more',          'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=800', 3),
-  ('11111111-0000-0000-0000-000000000004', 'Ethnic Wear',  'ethnic-wear', 'Celebrating Indian craftsmanship',   'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=800', 4),
-  ('11111111-0000-0000-0000-000000000005', 'Accessories',  'accessories', 'Complete your look',                 'https://images.unsplash.com/photo-1569397288884-4d43d6738fbd?w=800', 5)
+  ('11111111-0000-0000-0000-000000000001', 'Kurta Sets',     'kurta-sets',     'Complete kurta sets with coordinated trousers, palazzos, or dupattas.', '/products/rust-embroidered-kurta-set/front.jpg', 1),
+  ('11111111-0000-0000-0000-000000000003', 'Festive Wear',   'festive-kurtas', 'Celebratory kurtas crafted for weddings, festivals, and auspicious occasions.', '/products/champagne-gold-zari-kurta-set/front.jpg', 2),
+  ('11111111-0000-0000-0000-000000000004', 'Kurtas & Tops',  'everyday-kurtas','Effortlessly wearable kurtas for daily elegance.', '/products/navy-rose-embroidered-kurta-set/front.jpg', 3),
+  ('11111111-0000-0000-0000-000000000006', 'Artisan Prints', 'printed-kurtas', 'Hand-block, kalamkari, bandhani, and phulkari printed kurtas.', '/products/fuchsia-floral-block-print-kurta-set/front.jpg', 4)
 on conflict (slug) do nothing;
 
 insert into public.products (name, slug, category_id, description, price, compare_price, images, sizes, colors, stock, is_featured) values

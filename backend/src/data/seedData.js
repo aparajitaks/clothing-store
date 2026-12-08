@@ -32,15 +32,6 @@ const SEED_CATEGORIES = [
     is_active: true,
   },
   {
-    id: 'cat-4',
-    name: 'Cotton & Linen',
-    slug: 'cotton-linen-kurtas',
-    description: 'Breathable everyday cotton and linen silhouettes for all-day comfort.',
-    image_url: '/products/botanical-printed-pink-kurta-set/front.jpg',
-    sort_order: 4,
-    is_active: true,
-  },
-  {
     id: 'cat-5',
     name: 'Artisan Prints',
     slug: 'printed-kurtas',
@@ -281,7 +272,7 @@ const SEED_PRODUCTS = [
   },
   {
     id: 'prod-5',
-    category_id: 'cat-4',
+    category_id: 'cat-1',
     collection_id: 'col-1',
     name: 'Botanical Printed Pink Kurta Set',
     slug: 'botanical-printed-pink-kurta-set',
@@ -613,8 +604,8 @@ const SEED_PRODUCTS = [
   },
   {
     id: 'prod-12',
-    category_id: 'cat-4',
-    category_slug: 'cotton-linen-kurtas',
+    category_id: 'cat-1',
+    category_slug: 'everyday-kurtas',
     collection_id: 'col-1',
     name: 'Sage Olive Mirrorwork Printed Kurta Set',
     slug: 'sage-olive-mirrorwork-kurta-set',
@@ -1099,7 +1090,7 @@ const BUDGET_COLLECTIONS = [
     slug: 'gifts-under-999',
     tagline: 'Secret Santa E-Gift Cards & thoughtful passes under ₹999',
     description: 'Effortless gifting under ₹999 with instant Secret Santa E-Gift Cards (₹500 & ₹999) delivered at checkout with a unique redeemable code. Handcrafted kurta sets start at ₹1,444.',
-    image_url: '/gift-cards/secret-santa-999.svg',
+    image_url: null,
     max_price: 999,
     is_featured: true,
   },
@@ -1143,7 +1134,7 @@ const GIFT_CARDS = [
     stock: 999,
     sizes: ['Digital Pass'],
     colors: [{ name: 'Crimson & Gold', hex: '#9E2A2B' }],
-    images: [{ url: '/gift-cards/secret-santa-500.svg', alt: 'Secret Santa E-Gift Card ₹500', isPrimary: true, type: 'image' }],
+    images: [],
     meta_title: 'Secret Santa E-Gift Card ₹500 | TEYA COLLECTIONS',
   },
   {
@@ -1163,7 +1154,7 @@ const GIFT_CARDS = [
     stock: 999,
     sizes: ['Digital Pass'],
     colors: [{ name: 'Festive Gold & Ivory', hex: '#D4AF37' }],
-    images: [{ url: '/gift-cards/secret-santa-999.svg', alt: 'Secret Santa E-Gift Card ₹999', isPrimary: true, type: 'image' }],
+    images: [],
     meta_title: 'Secret Santa E-Gift Card ₹999 | TEYA COLLECTIONS',
   },
   {
@@ -1183,7 +1174,7 @@ const GIFT_CARDS = [
     stock: 999,
     sizes: ['Digital Pass'],
     colors: [{ name: 'Emerald & Gold', hex: '#1B4332' }],
-    images: [{ url: '/gift-cards/secret-santa-1999.svg', alt: 'Secret Santa E-Gift Card ₹1,999', isPrimary: true, type: 'image' }],
+    images: [],
     meta_title: 'Secret Santa E-Gift Card ₹1,999 | TEYA COLLECTIONS',
   },
   {
@@ -1203,7 +1194,7 @@ const GIFT_CARDS = [
     stock: 999,
     sizes: ['Digital Pass'],
     colors: [{ name: 'Royal Plum & Gold', hex: '#4A1942' }],
-    images: [{ url: '/gift-cards/secret-santa-2999.svg', alt: 'Secret Santa E-Gift Card ₹2,999', isPrimary: true, type: 'image' }],
+    images: [],
     meta_title: 'Secret Santa E-Gift Card ₹2,999 | TEYA COLLECTIONS',
   },
 ];

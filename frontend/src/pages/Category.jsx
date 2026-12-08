@@ -29,11 +29,6 @@ const CATEGORY_META = {
     desc: 'Hand block-printed and screen-printed kurtas rooted in India\'s rich textile traditions.',
     banner: '/products/fuchsia-floral-block-print-kurta-set/front.jpg',
   },
-  'cotton-linen-kurtas': {
-    title: 'Cotton & Linen',
-    desc: 'Pure handspun cotton and linen kurtas — breathable, considered, and beautiful in their simplicity.',
-    banner: '/products/botanical-printed-pink-kurta-set/front.jpg',
-  },
   'kurta-sets': {
     title: 'Kurta Sets',
     desc: 'Complete kurta sets with coordinated trousers, palazzos, and dupattas — effortlessly curated for you.',
@@ -43,7 +38,7 @@ const CATEGORY_META = {
   'kurtas-suits': {
     title: 'Kurtas & Suits',
     desc: 'Explore our full kurta collection — from everyday cotton to festive embroidered pieces.',
-    banner: '/hero_luxury.jpg',
+    banner: '/products/rust-embroidered-kurta-set/front.jpg',
   },
 };
 
@@ -58,7 +53,7 @@ export default function CategoryPage() {
   const meta = CATEGORY_META[slug] || {
     title: slug ? slug.replace('-', ' ').toUpperCase() : 'Category',
     desc: 'Discover artisanal garments curated for modern wardrobes.',
-    banner: '/hero_luxury.jpg',
+    banner: '/products/rust-embroidered-kurta-set/front.jpg',
   };
 
   useEffect(() => {

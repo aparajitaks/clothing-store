@@ -102,7 +102,6 @@ export default function Footer() {
             <li><Link to="/category/kurta-sets">Kurta Sets</Link></li>
             <li><Link to="/category/festive-kurtas">Festive Wear</Link></li>
             <li><Link to="/category/everyday-kurtas">Kurtas & Tops</Link></li>
-            <li><Link to="/category/cotton-linen-kurtas">Cotton & Linen</Link></li>
             <li><Link to="/category/printed-kurtas">Artisan Prints</Link></li>
             <li><Link to="/collections">Collections</Link></li>
             <li><Link to="/gifts">Secret Santa &amp; Offers</Link></li>
