@@ -79,8 +79,8 @@ export default function HomePage() {
   return (
     <>
       <SEO
-        title="TEYA COLLECTIONS — Premium Indian Ethnic Wear & Kurtas"
-        description="Explore the new season collection of premium kurtas, embroidered suit sets, and handspun silhouettes inspired by India's timeless craft traditions."
+        title="Teya Collections"
+        description="Explore the new season collection of handcrafted kurtas, embroidered suit sets, and silhouettes inspired by India's timeless craft traditions."
         canonical="/"
         jsonLd={buildOrganizationSchema()}
       />

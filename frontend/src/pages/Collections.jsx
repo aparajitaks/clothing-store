@@ -53,7 +53,7 @@ export default function CollectionsPage() {
       {/* SEO */}
       <SEO
         title="Collections"
-        description="TEYA COLLECTIONS — Handcrafted premium kurtas, embroidered kurta sets, and breathable everyday cotton & linen silhouettes. Shop Indian ethnic wear online."
+        description="Teya Collections — Handcrafted kurtas, embroidered kurta sets, and festive ensembles. Shop Indian ethnic wear online."
         canonical="/collections"
         image="/og-image.png"
         type="collection"

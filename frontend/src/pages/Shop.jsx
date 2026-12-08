@@ -99,8 +99,8 @@ export default function ShopPage() {
   return (
     <>
       <SEO
-        title="Shop Kurtas | Premium Indian Kurtas & Sets"
-        description="Discover our collection of premium Indian kurtas — everyday cotton and linen styles, hand-embroidered Chanderi, and festive sets by TEYA COLLECTIONS."
+        title="Shop"
+        description="Discover our collection of handcrafted kurtas, hand-embroidered Chanderi styles, and festive sets by Teya Collections."
         canonical="/shop"
       />
     <div className="shop-page container">

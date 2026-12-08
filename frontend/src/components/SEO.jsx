@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 
-const SITE_NAME = 'TEYA COLLECTIONS';
+const SITE_NAME = 'Teya Collections';
 const SITE_URL = 'https://teyacollections.com';
 const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
 
@@ -9,7 +9,7 @@ const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
  * Supports OpenGraph, Twitter Cards, and JSON-LD structured data.
  *
  * Props:
- *  title        — page title (appended with " | TEYA COLLECTIONS")
+ *  title        — page title (appended with " | Teya Collections")
  *  description  — meta description
  *  canonical    — canonical URL path (e.g. "/product/silk-saree")
  *  image        — OG image URL (absolute)
@@ -19,14 +19,18 @@ const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
  */
 export default function SEO({
   title,
-  description = 'TEYA COLLECTIONS — Handcrafted premium kurtas, embroidered kurta sets, and breathable everyday cotton & linen silhouettes. Shop Indian ethnic wear online.',
+  description = 'Teya Collections — Handcrafted kurtas, embroidered kurta sets, and festive ensembles. Shop Indian ethnic wear online.',
   canonical,
   image = DEFAULT_IMAGE,
   type = 'website',
   jsonLd,
   noIndex = false,
 }) {
-  const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} — Premium Indian Ethnic Wear`;
+  const normalizedTitle = title ? title.trim() : '';
+  const fullTitle =
+    !normalizedTitle || normalizedTitle.toLowerCase() === SITE_NAME.toLowerCase()
+      ? SITE_NAME
+      : `${normalizedTitle} | ${SITE_NAME}`;
   const canonicalUrl = canonical ? `${SITE_URL}${canonical}` : SITE_URL;
 
   return (
@@ -72,7 +76,7 @@ export function buildOrganizationSchema() {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'TEYA COLLECTIONS',
+    name: 'Teya Collections',
     url: SITE_URL,
     logo: `${SITE_URL}/logo.png`,
     sameAs: [
@@ -96,7 +100,7 @@ export function buildProductSchema(product) {
     name: product.name,
     description: product.description,
     image: product.images?.[0] || DEFAULT_IMAGE,
-    brand: { '@type': 'Brand', name: 'TEYA COLLECTIONS' },
+    brand: { '@type': 'Brand', name: 'Teya Collections' },
     offers: {
       '@type': 'Offer',
       priceCurrency: 'INR',
