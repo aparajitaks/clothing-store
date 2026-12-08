@@ -41,7 +41,7 @@
 | File | Change |
 |------|--------|
 | `backend/src/index.js` | Fixed CORS origin from `http://localhost:5173` to `https://teyacollections.com` |
-| `frontend/index.html` | Fixed og:title/twitter:title consistency with `<title>` (Haute Couture Indian Kurtas) |
+| `frontend/index.html` | Set `<title>`, `og:title`, `twitter:title`, and `og:site_name` to `Teya Collections` |
 | `frontend/src/components/ProductCard.jsx` | Added `srcset` (@480w, @960w, @1600w) and `sizes` attributes to product images |
 | `frontend/src/pages/Collections.jsx` | Added `srcset` and `sizes` to collection/editorial images |
 | `frontend/src/pages/Product.jsx` | Added `srcset` and `sizes` to PDP main image |
@@ -73,7 +73,7 @@ Each product's front/back/left/right/detail/drape images now have three resoluti
 - ✅ Target: **0 blurry images**
 
 ### SEO & Metadata
-- ✅ `<title>` and `og:title` consistent: "TEYA COLLECTIONS — Haute Couture Indian Kurtas"
+- ✅ `<title>` and `og:title` consistent: "Teya Collections"
 - ✅ `twitter:title` consistent with page title
 - ✅ Canonical URLs, JSON-LD Product schema, sitemap.xml, robots.txt (Phase 4)
 - ✅ Improved SEO scores from Lighthouse audit
