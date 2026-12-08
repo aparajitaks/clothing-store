@@ -28,7 +28,7 @@ import { supabase } from '../lib/supabase';
 import api from '../lib/axios';
 import analytics from '../utils/analytics';
 import SEO, { buildProductSchema, buildBreadcrumbSchema } from '../components/SEO';
-import { DEFAULT_PRODUCTS } from '../data/products';
+import { DEFAULT_PRODUCTS, sanitizeCatalogProduct } from '../data/products';
 import { buildSrcSet, handleImageError, PDP_MAIN_SIZES } from '../utils/images';
 import './Product.css';
 
@@ -140,11 +140,12 @@ export default function ProductPage() {
         clearTimeout(timeoutId);
 
         if (isMounted && res.data?.data) {
-          const p = res.data.data;
-          setProduct(p);
-          if (Array.isArray(p.sizes) && p.sizes.length > 0 && !selectedSize) setSelectedSize(p.sizes[0]);
-          if (Array.isArray(p.colors) && p.colors.length > 0 && !selectedColor) {
-            setSelectedColor(typeof p.colors[0] === 'string' ? p.colors[0] : p.colors[0].name);
+          const clean = sanitizeCatalogProduct(res.data.data);
+          if (!clean) return;
+          setProduct(clean);
+          if (Array.isArray(clean.sizes) && clean.sizes.length > 0 && !selectedSize) setSelectedSize(clean.sizes[0]);
+          if (Array.isArray(clean.colors) && clean.colors.length > 0 && !selectedColor) {
+            setSelectedColor(typeof clean.colors[0] === 'string' ? clean.colors[0] : clean.colors[0].name);
           }
         }
       } catch (err) {

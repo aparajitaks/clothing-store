@@ -1094,4 +1094,40 @@ describe('Early-Bird Pass, Secret Santa Tiers, Gift Cards & Budget Collections',
     expect(offers.body.data.earlyBirdPromo.code).toBe('JANLAUNCH15');
     expect(offers.body.data.giftCards.length).toBe(4);
   });
+
+  test('Products API filters out stale demo rows and repairs Scarlet Red missing image path from DB', async () => {
+    supabase.from.mockImplementationOnce(() => ({
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      in: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: jest.fn().mockResolvedValue({
+        data: [
+          {
+            id: 'legacy-1',
+            name: 'Champagne Slip Dress',
+            slug: 'champagne-slip-dress',
+            price: 4299,
+            images: [{ url: 'https://images.unsplash.com/photo-fake.jpg' }],
+          },
+          {
+            id: 'real-19',
+            name: 'Scarlet Red Kashmiri Embroidered Silk Kurta Set',
+            slug: 'scarlet-red-kashmiri-embroidered-kurta-set',
+            price: 2549,
+            images: [{ url: '/products/scarlet-red-kashmiri-embroidered-kurta-set/front-2.jpg', isPrimary: true }],
+          },
+        ],
+        error: null,
+        count: 2,
+      }),
+    }));
+
+    const res = await request(app).get('/api/products?limit=20');
+    expect(res.status).toBe(200);
+    const prods = res.body.data.products;
+    expect(prods.length).toBe(1);
+    expect(prods[0].slug).toBe('scarlet-red-kashmiri-embroidered-kurta-set');
+    expect(prods[0].images[0].url).toBe('/products/scarlet-red-kashmiri-embroidered-kurta-set/front.jpg');
+  });
 });

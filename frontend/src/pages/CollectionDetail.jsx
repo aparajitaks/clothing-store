@@ -18,6 +18,7 @@ import {
   BUDGET_COLLECTIONS,
   GIFT_CARDS,
   GIFT_GUIDE_POSTS,
+  sanitizeCatalogProducts,
 } from '../data/products';
 import './Collections.css';
 
@@ -75,7 +76,7 @@ export default function CollectionDetailPage() {
           setCollection(data.collection);
         }
         if (Array.isArray(data?.products)) {
-          setProducts(data.products);
+          setProducts(sanitizeCatalogProducts(data.products));
         }
         if (Array.isArray(data?.giftCards)) {
           setGiftCards(data.giftCards);

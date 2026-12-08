@@ -1,7 +1,10 @@
 const supabase = require('../config/db');
 const { success, created, notFound, badRequest } = require('../utils/apiResponse');
 const inventoryService = require('../services/inventoryService');
+const { SEED_PRODUCTS } = require('../data/seedData');
 const { localOrders } = require('./orders');
+
+const CANONICAL_PRODUCT_SLUGS = SEED_PRODUCTS.map((p) => p.slug);
 
 /** GET /api/admin/products */
 const listProducts = async (req, res, next) => {
@@ -16,13 +19,25 @@ const listProducts = async (req, res, next) => {
         let query = supabase
           .from('products')
           .select('*, categories(id, name, slug)', { count: 'exact' })
-          .order('created_at', { ascending: false })
-          .range(from, to);
+          .order('created_at', { ascending: false });
+
+        if (typeof query.in === 'function') {
+          query = query.in('slug', CANONICAL_PRODUCT_SLUGS);
+        }
+        query = query.range(from, to);
 
         if (search) query = query.ilike('name', `%${search}%`);
 
         const { data, error, count } = await query;
-        if (!error && data) return success(res, { products: data, total: count });
+        if (!error && data) {
+          const clean = data
+            .map((row) => {
+              const seed = SEED_PRODUCTS.find((p) => p.slug === row.slug);
+              return seed ? { ...row, images: seed.images } : null;
+            })
+            .filter(Boolean);
+          return success(res, { products: clean, total: clean.length || count });
+        }
       } catch (e) {
         // fallback to memory
       }

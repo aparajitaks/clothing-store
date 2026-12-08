@@ -4,7 +4,7 @@ import { ChevronRight, ArrowLeft } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import { supabase } from '../lib/supabase';
 import api from '../lib/axios';
-import { DEFAULT_PRODUCTS } from '../data/products';
+import { DEFAULT_PRODUCTS, sanitizeCatalogProducts } from '../data/products';
 import SEO from '../components/SEO';
 import './Shop.css';
 
@@ -70,8 +70,8 @@ export default function CategoryPage() {
         // API shape: { data: { products: [...], pagination: {} } }
         const res = await api.get(`/products?category=${slug}&limit=50`, { signal: controller.signal });
         clearTimeout(timeoutId);
-        const apiProducts = res.data?.data?.products ?? res.data?.data;
-        if (isMounted && Array.isArray(apiProducts) && apiProducts.length > 0) {
+          const apiProducts = sanitizeCatalogProducts(res.data?.data?.products ?? res.data?.data);
+        if (isMounted && apiProducts.length > 0) {
           setProducts(apiProducts);
           return;
         }
@@ -82,8 +82,9 @@ export default function CategoryPage() {
           .eq('categories.slug', slug)
           .eq('is_active', true);
 
-        if (isMounted && data && data.length > 0) {
-          setProducts(data);
+        const cleanDb = sanitizeCatalogProducts(data);
+        if (isMounted && cleanDb.length > 0) {
+          setProducts(cleanDb);
         }
       } catch (err) {
         clearTimeout(timeoutId);

@@ -5,7 +5,7 @@ import ProductCard from '../components/ProductCard';
 import { supabase } from '../lib/supabase';
 import api from '../lib/axios';
 import SEO from '../components/SEO';
-import { DEFAULT_PRODUCTS } from '../data/products';
+import { DEFAULT_PRODUCTS, sanitizeCatalogProducts } from '../data/products';
 import './Shop.css';
 
 const CATEGORIES = [
@@ -33,8 +33,8 @@ export default function ShopPage() {
         // Request full catalog (backend default limit is 12)
         const res = await api.get('/products?limit=50', { signal: controller.signal });
         clearTimeout(timeoutId);
-        const apiProducts = res.data?.data?.products ?? res.data?.data;
-        if (isMounted && Array.isArray(apiProducts) && apiProducts.length > 0) {
+        const apiProducts = sanitizeCatalogProducts(res.data?.data?.products ?? res.data?.data);
+        if (isMounted && apiProducts.length > 0) {
           setProducts(apiProducts);
           return;
         }
@@ -46,8 +46,9 @@ export default function ShopPage() {
           .eq('is_active', true)
           .order('created_at', { ascending: false });
 
-        if (isMounted && !error && data && data.length > 0) {
-          setProducts(data);
+        const cleanDb = sanitizeCatalogProducts(data);
+        if (isMounted && !error && cleanDb.length > 0) {
+          setProducts(cleanDb);
         }
       } catch (err) {
         clearTimeout(timeoutId);

@@ -6,7 +6,7 @@ import ProductCard from '../components/ProductCard';
 import { supabase } from '../lib/supabase';
 import api from '../lib/axios';
 import SEO, { buildOrganizationSchema } from '../components/SEO';
-import { DEFAULT_PRODUCTS, BUDGET_COLLECTIONS } from '../data/products';
+import { DEFAULT_PRODUCTS, BUDGET_COLLECTIONS, sanitizeCatalogProducts } from '../data/products';
 import { buildSrcSet, handleImageError, CATEGORY_TILE_SIZES } from '../utils/images';
 import './Home.css';
 
@@ -50,8 +50,8 @@ export default function HomePage() {
     async function loadFeatured() {
       try {
         const res = await api.get('/products?featured=true&limit=8');
-        const apiProducts = res.data?.data?.products ?? res.data?.data;
-        if (Array.isArray(apiProducts) && apiProducts.length > 0) {
+        const apiProducts = sanitizeCatalogProducts(res.data?.data?.products ?? res.data?.data);
+        if (apiProducts.length > 0) {
           setFeaturedProducts(apiProducts);
           return;
         }
@@ -61,10 +61,11 @@ export default function HomePage() {
           .select('*, categories(name, slug)')
           .eq('is_active', true)
           .order('created_at', { ascending: false })
-          .limit(8);
+          .limit(25);
 
-        if (!error && data && data.length > 0) {
-          setFeaturedProducts(data);
+        const cleanDb = sanitizeCatalogProducts(data).slice(0, 8);
+        if (!error && cleanDb.length > 0) {
+          setFeaturedProducts(cleanDb);
         }
       } catch (e) {
         console.warn('Using fallback kurta products:', e.message);

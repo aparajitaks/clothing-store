@@ -3,6 +3,7 @@ import { Plus, Search, Edit2, Trash2, X, Check, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../lib/axios';
 import { supabase } from '../../lib/supabase';
+import { sanitizeCatalogProducts } from '../../data/products';
 import './Admin.css';
 
 export default function AdminProducts() {
@@ -36,19 +37,20 @@ export default function AdminProducts() {
       const { data: catData } = await supabase.from('categories').select('*').order('name');
       if (catData) setCategories(catData);
 
-      // 2. Load products
+      // 2. Load products (restricted strictly to the 19 canonical products)
       const res = await api.get('/admin/products');
       if (res.data?.data?.products) {
-        setProducts(res.data.data.products);
+        setProducts(sanitizeCatalogProducts(res.data.data.products));
         return;
       }
 
       const { data: prodData } = await supabase
         .from('products')
-        .select('*, categories(name)')
+        .select('*, categories(name, slug)')
         .order('created_at', { ascending: false });
 
-      if (prodData) setProducts(prodData);
+      const cleanAdminProds = sanitizeCatalogProducts(prodData);
+      if (cleanAdminProds.length > 0) setProducts(cleanAdminProds);
     } catch (err) {
       console.warn('Fallback products:', err);
     } finally {

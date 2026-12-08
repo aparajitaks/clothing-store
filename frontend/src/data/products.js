@@ -1227,3 +1227,35 @@ export const GIFT_GUIDE_POSTS = [
     ],
   },
 ];
+
+export const CANONICAL_PRODUCT_SLUGS = DEFAULT_PRODUCTS.map((p) => p.slug);
+
+/**
+ * Filter remote/DB catalog rows strictly to the 19 authentic products and
+ * reconcile media/category fields against canonical local paths so stale DB entries
+ * or broken URLs never surface on the storefront.
+ */
+export function sanitizeCatalogProduct(item) {
+  if (!item || !item.slug) return null;
+  const canonical = DEFAULT_PRODUCTS.find((p) => p.slug === item.slug);
+  if (!canonical) return null;
+
+  const isArchivedCat =
+    item.category_slug === 'cotton-linen-kurtas' ||
+    item.categories?.slug === 'cotton-linen-kurtas';
+
+  return {
+    ...canonical,
+    ...item,
+    images: canonical.images,
+    video: canonical.video || item.video || null,
+    video_poster: canonical.video_poster || item.video_poster || null,
+    category_slug: isArchivedCat ? canonical.category_slug : (item.category_slug || item.categories?.slug || canonical.category_slug),
+    categories: isArchivedCat ? canonical.categories : (item.categories || canonical.categories),
+  };
+}
+
+export function sanitizeCatalogProducts(rows = []) {
+  if (!Array.isArray(rows)) return [];
+  return rows.map(sanitizeCatalogProduct).filter(Boolean);
+}

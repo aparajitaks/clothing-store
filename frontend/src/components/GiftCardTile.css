@@ -1,165 +1,94 @@
 .gc-tile {
   background: #ffffff;
-  border: 1px solid #e6dfd4;
-  border-radius: 10px;
-  overflow: hidden;
+  border: 1px solid #e7e1d7;
   display: flex;
   flex-direction: column;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .gc-tile:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 26px rgba(26, 23, 20, 0.08);
+  border-color: #c9a96e;
+  box-shadow: 0 10px 24px rgba(26, 23, 20, 0.05);
 }
 
-.gc-tile__art {
-  background: #faf6f0;
-  padding: 0.75rem;
+.gc-stationery {
+  background: #faf7f2;
+  padding: 1rem;
+  border-bottom: 1px solid #ede6da;
 }
 
-.gc-pass-card {
-  border-radius: 10px;
-  padding: 0.65rem;
-  color: #f9f5f0;
+.gc-stationery__inner {
   aspect-ratio: 16 / 10;
-  display: flex;
-}
-
-.gc-pass-card--crimson {
-  background: linear-gradient(135deg, #6b1d26 0%, #8b2635 55%, #3e1016 100%);
-}
-
-.gc-pass-card--obsidian {
-  background: linear-gradient(135deg, #1e1b18 0%, #2d251e 55%, #14110e 100%);
-}
-
-.gc-pass-card--emerald {
-  background: linear-gradient(135deg, #143326 0%, #1d4a37 55%, #0f261c 100%);
-}
-
-.gc-pass-card--plum {
-  background: linear-gradient(135deg, #35142e 0%, #4d1e42 55%, #220c1e 100%);
-}
-
-.gc-pass-card__frame {
-  border: 1px solid rgba(231, 201, 139, 0.6);
-  border-radius: 7px;
-  padding: 0.9rem 1rem;
+  background: #fffdfb;
+  border: 1px solid #d9c7a7;
+  outline: 1px solid rgba(201, 169, 110, 0.25);
+  outline-offset: -6px;
+  padding: 1.1rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: 100%;
+  align-items: center;
+  text-align: center;
 }
 
-.gc-pass-card__top {
+.gc-stationery__brand {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.26em;
+  color: #8c7858;
+  font-weight: 600;
+}
+
+.gc-stationery__center {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.2rem;
 }
 
-.gc-pass-card__brand {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 0.72rem;
-  letter-spacing: 0.18em;
-  color: #e7c98b;
-  font-weight: 600;
-}
-
-.gc-pass-card__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.64rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 0.18rem 0.5rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #f9f5f0;
-  font-weight: 600;
-}
-
-.gc-pass-card__mid {
-  margin: 0.45rem 0;
-}
-
-.gc-pass-card__label {
-  display: block;
+.gc-stationery__sub {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
-  font-size: 0.95rem;
-  color: #efe2cb;
+  font-size: 0.92rem;
+  color: #5d544a;
 }
 
-.gc-pass-card__amount {
-  display: block;
+.gc-stationery__amount {
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 2.3rem;
-  font-weight: 600;
+  font-size: 2.35rem;
+  font-weight: 500;
   line-height: 1.05;
-  color: #e7c98b;
+  color: #1a1714;
 }
 
-.gc-pass-card__foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.66rem;
-  letter-spacing: 0.04em;
-  color: rgba(249, 245, 240, 0.85);
-}
-
-.gc-pass-card__icon {
-  color: #e7c98b;
-  flex-shrink: 0;
+.gc-stationery__foot {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9e7b3b;
 }
 
 .gc-tile__body {
-  padding: 1.1rem 1.2rem 1.25rem;
+  padding: 1.15rem 1.25rem 1.25rem;
   display: flex;
   flex-direction: column;
   flex: 1;
 }
 
-.gc-tile__top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.75rem;
-  margin-bottom: 0.45rem;
-}
-
 .gc-tile__name {
-  margin: 0;
+  margin: 0 0 0.4rem;
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 600;
   color: #1a1714;
 }
 
-.gc-tile__price {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #8b2635;
-  white-space: nowrap;
-}
-
 .gc-tile__desc {
-  margin: 0 0 0.65rem;
-  font-size: 0.82rem;
-  line-height: 1.5;
-  color: #5c544b;
+  margin: 0 0 1.1rem;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: #6b6359;
   flex: 1;
-}
-
-.gc-tile__meta {
-  font-size: 0.72rem;
-  color: #1f5c3f;
-  font-weight: 600;
-  margin-bottom: 0.85rem;
 }
 
 .gc-tile__actions {
@@ -174,12 +103,14 @@
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 0.58rem 0.75rem;
-  border-radius: 5px;
-  font-size: 0.76rem;
+  padding: 0.62rem 0.7rem;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.7rem;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: opacity 0.2s ease, background 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .gc-tile__btn-outline {
@@ -189,7 +120,7 @@
 }
 
 .gc-tile__btn-outline:hover {
-  background: #f5efe6;
+  background: #faf6ef;
 }
 
 .gc-tile__btn-primary {
@@ -199,5 +130,5 @@
 }
 
 .gc-tile__btn-primary:hover {
-  opacity: 0.9;
+  background: #2e2924;
 }

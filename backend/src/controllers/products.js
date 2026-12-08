@@ -1,7 +1,31 @@
 const supabase = require('../config/db');
 const { success, notFound, badRequest } = require('../utils/apiResponse');
 const inventoryService = require('../services/inventoryService');
-const { SEED_CATEGORIES, SEED_COLLECTIONS, GIFT_CARDS } = require('../data/seedData');
+const { SEED_CATEGORIES, SEED_COLLECTIONS, SEED_PRODUCTS, GIFT_CARDS } = require('../data/seedData');
+
+const CANONICAL_PRODUCT_SLUGS = SEED_PRODUCTS.map((p) => p.slug);
+
+const applyCanonicalSlugFilter = (query) =>
+  query && typeof query.in === 'function' ? query.in('slug', CANONICAL_PRODUCT_SLUGS) : query;
+
+const normalizeDbProduct = (row) => {
+  if (!row || !row.slug) return null;
+  const canonical = SEED_PRODUCTS.find((p) => p.slug === row.slug);
+  if (!canonical) return null;
+
+  const isArchivedCat = row.categories?.slug === 'cotton-linen-kurtas';
+  const canonicalCat = SEED_CATEGORIES.find((c) => c.id === canonical.category_id);
+
+  return {
+    ...row,
+    images: canonical.images,
+    video: canonical.video || row.video || null,
+    video_poster: canonical.video_poster || row.video_poster || null,
+    category_id: isArchivedCat ? canonical.category_id : (row.category_id || canonical.category_id),
+    category_slug: canonicalCat?.slug || row.category_slug,
+    categories: isArchivedCat || !row.categories ? canonicalCat : row.categories,
+  };
+};
 
 /**
  * Filter & sort products locally from seed data when offline / dev mode
@@ -142,8 +166,9 @@ const getProducts = async (req, res, next) => {
             id, name, slug, description, price, compare_price, discount_percent, images, video, video_poster, sizes, colors, variants, stock, is_featured, is_active, material, category_id, collection_id,
             categories(id, name, slug)
           `, { count: 'exact' })
-          .eq('is_active', true)
-          .range(from, to);
+          .eq('is_active', true);
+
+        query = applyCanonicalSlugFilter(query);
 
         // Fix: In Supabase JS v2 you cannot filter on a joined table column directly.
         // Resolve category slug → category_id first, then filter on the FK column.
@@ -179,17 +204,18 @@ const getProducts = async (req, res, next) => {
 
         const allowedSortFields = ['created_at', 'price', 'name'];
         const sortField = allowedSortFields.includes(sort) ? sort : 'created_at';
-        query = query.order(sortField, { ascending: order === 'asc' });
+        query = query.order(sortField, { ascending: order === 'asc' }).range(from, to);
 
         const { data, error, count } = await query;
         if (!error && data !== null) {
+          const cleanProducts = data.map(normalizeDbProduct).filter(Boolean);
           return success(res, {
-            products: data,
+            products: cleanProducts,
             pagination: {
-              total: count,
+              total: cleanProducts.length < (data?.length || 0) ? cleanProducts.length : count,
               page: parseInt(page),
               limit: parseInt(limit),
-              totalPages: Math.ceil((count || 0) / parseInt(limit)),
+              totalPages: Math.ceil((cleanProducts.length || count || 0) / parseInt(limit)),
             },
           });
         }
@@ -226,6 +252,10 @@ const getProductBySlug = async (req, res, next) => {
 
     if (supabase) {
       try {
+        if (!CANONICAL_PRODUCT_SLUGS.includes(slug)) {
+          return notFound(res, 'Garment not found');
+        }
+
         const { data: product, error } = await supabase
           .from('products')
           .select(`*, categories(id, name, slug)`)
@@ -234,6 +264,7 @@ const getProductBySlug = async (req, res, next) => {
           .single();
 
         if (!error && product) {
+          const cleanProduct = normalizeDbProduct(product);
           // Fetch reviews
           const { data: reviews } = await supabase
             .from('reviews')
@@ -246,7 +277,7 @@ const getProductBySlug = async (req, res, next) => {
             ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
             : 4.9;
 
-          return success(res, { ...product, reviews: reviews || [], avgRating: parseFloat(avgRating.toFixed(1)) });
+          return success(res, { ...cleanProduct, reviews: reviews || [], avgRating: parseFloat(avgRating.toFixed(1)) });
         }
       } catch (err) {
         // quiet fallback
@@ -285,14 +316,19 @@ const getFeaturedProducts = async (req, res, next) => {
   try {
     if (supabase) {
       try {
-        const { data, error } = await supabase
+        let featQuery = supabase
           .from('products')
           .select('id, name, slug, price, compare_price, discount_percent, images, video, video_poster, sizes, colors, variants, stock, category_id, collection_id, categories(id, name, slug)')
           .eq('is_active', true)
-          .eq('is_featured', true)
-          .limit(8);
+          .eq('is_featured', true);
+        featQuery = applyCanonicalSlugFilter(featQuery).limit(8);
 
-        if (!error && data && data.length > 0) return success(res, data);
+        const { data, error } = await featQuery;
+
+        if (!error && data && data.length > 0) {
+          const cleanFeatured = data.map(normalizeDbProduct).filter(Boolean);
+          if (cleanFeatured.length > 0) return success(res, cleanFeatured);
+        }
       } catch (err) {
         // fallback
       }
@@ -340,6 +376,8 @@ const getCollectionBySlug = async (req, res, next) => {
           .select('*, categories(id, name, slug)')
           .eq('is_active', true);
 
+        query = applyCanonicalSlugFilter(query);
+
         if (isBudgetCollection) {
           query = query.lte('price', collection.max_price).order('price', { ascending: true });
         } else {
@@ -348,7 +386,7 @@ const getCollectionBySlug = async (req, res, next) => {
 
         const { data, error } = await query;
         if (!error && Array.isArray(data)) {
-          products = data;
+          products = data.map(normalizeDbProduct).filter(Boolean);
         }
       } catch (e) {
         // Fallback to local inventory below
