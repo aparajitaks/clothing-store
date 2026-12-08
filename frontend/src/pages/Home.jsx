@@ -80,7 +80,6 @@ export default function HomePage() {
     <>
       <SEO
         title="Teya Collections"
-        description="Explore the new season collection of handcrafted kurtas, embroidered suit sets, and silhouettes inspired by India's timeless craft traditions."
         canonical="/"
         jsonLd={buildOrganizationSchema()}
       />
