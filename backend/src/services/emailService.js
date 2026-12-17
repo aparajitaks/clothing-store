@@ -1,8 +1,8 @@
 /**
  * Transactional Email Notification Service
  * Luxury branded email templates for TEYA COLLECTIONS
- * Integrates with Resend API when RESEND_API_KEY is configured,
- * otherwise logs cleanly in development.
+ * Transport order: Resend API (RESEND_API_KEY) → SMTP via Nodemailer
+ * (SMTP_HOST + SMTP_USER + SMTP_PASS) → dev log fallback.
  */
 
 const { STORE_SETTINGS } = require('../data/seedData');
@@ -62,6 +62,30 @@ const emailService = {
         return { success: true, messageId: result.id };
       } catch (err) {
         console.warn('⚠️ Resend email dispatch failed:', err.message);
+      }
+    }
+
+    // SMTP transport (e.g. Gmail / Zoho / any mail provider) via Nodemailer.
+    const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
+    if (SMTP_HOST && SMTP_USER && SMTP_PASS) {
+      try {
+        const nodemailer = require('nodemailer');
+        const port = Number(SMTP_PORT || 465);
+        const transporter = nodemailer.createTransport({
+          host: SMTP_HOST,
+          port,
+          secure: String(process.env.SMTP_SECURE || port === 465) === 'true',
+          auth: { user: SMTP_USER, pass: SMTP_PASS },
+        });
+        const info = await transporter.sendMail({
+          from: process.env.EMAIL_FROM || SMTP_USER,
+          to,
+          subject,
+          html,
+        });
+        return { success: true, messageId: info.messageId };
+      } catch (err) {
+        console.warn('⚠️ SMTP email dispatch failed:', err.message);
       }
     }
 
