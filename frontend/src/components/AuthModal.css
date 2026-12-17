@@ -104,6 +104,58 @@
   gap: 1.25rem;
 }
 
+/* ── Social sign-in (Google) ──────────────────────────────── */
+.auth-modal .auth-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 48px;
+  border: 1px solid #E5E7EB;
+  border-radius: 3px;
+  background: #FFFFFF;
+  color: #1A1A1A;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-modal .auth-google:hover:not(:disabled) {
+  border-color: var(--color-gold, #A88B58);
+  background: #FDFBF7;
+}
+
+.auth-modal .auth-google:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Social / email divider ───────────────────────────────── */
+.auth-modal .auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+  color: #9C9690;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.auth-modal .auth-divider::before,
+.auth-modal .auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #E5E7EB;
+}
+
 /* ── Field group (label + input wrapper) ──────────────────── */
 /*
    Using high-specificity selectors scoped to .auth-modal

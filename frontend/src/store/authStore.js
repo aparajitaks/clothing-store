@@ -88,6 +88,20 @@ const useAuthStore = create((set, get) => ({
     return data;
   },
 
+  // Redirects the browser to Google via Supabase; on return the session is
+  // restored automatically (detectSessionInUrl) and onAuthStateChange fires.
+  signInWithGoogle: async (redirectPath = '/account') => {
+    const redirectTo = `${window.location.origin}${redirectPath}`;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    if (error) throw error;
+  },
+
   signOut: async () => {
     await supabase.auth.signOut();
     set({ user: null, session: null, profile: null });
