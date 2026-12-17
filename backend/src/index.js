@@ -41,7 +41,8 @@ const CLIENT_ORIGINS = (process.env.CLIENT_URL || '')
   .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 const ALLOWED_ORIGINS = Array.from(new Set([...CANONICAL_PROD_ORIGINS, ...CLIENT_ORIGINS]));
-const DEV_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
+// Any local dev origin on any port — Vite auto-increments the port when 5173 is busy.
+const DEV_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 app.use(cors({
   origin(origin, callback) {
@@ -49,7 +50,7 @@ app.use(cors({
     const normalized = origin.replace(/\/+$/, '');
     const isProd = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
     if (ALLOWED_ORIGINS.includes(normalized)) return callback(null, true);
-    if (!isProd && DEV_ORIGINS.includes(normalized)) return callback(null, true);
+    if (!isProd && DEV_ORIGIN_RE.test(normalized)) return callback(null, true);
     const corsErr = new Error(`Not allowed by CORS: ${origin}`);
     corsErr.statusCode = 403;
     return callback(corsErr);
