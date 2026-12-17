@@ -672,7 +672,7 @@ describe('Production CORS & Error Handling', () => {
     for (const origin of [
       'https://teyacollections.com',
       'https://www.teyacollections.com',
-      'https://teyacollectionss.onrender.com',
+      'https://teyacollections.onrender.com',
     ]) {
       const res = await request(app)
         .options('/api/settings')

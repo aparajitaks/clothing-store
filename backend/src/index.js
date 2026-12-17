@@ -35,13 +35,21 @@ app.use(helmet());
 const CANONICAL_PROD_ORIGINS = [
   'https://teyacollections.com',
   'https://www.teyacollections.com',
-  'https://teyacollectionss.onrender.com',
+  'https://teyacollections.onrender.com',
 ];
+// Render injects the service's own public URL — trust it automatically so the
+// allowlist never drifts from the real deploy hostname.
+const RENDER_ORIGINS = [
+  process.env.RENDER_EXTERNAL_URL,
+  process.env.RENDER_EXTERNAL_HOSTNAME && `https://${process.env.RENDER_EXTERNAL_HOSTNAME}`,
+]
+  .filter(Boolean)
+  .map((o) => o.replace(/\/+$/, ''));
 const CLIENT_ORIGINS = (process.env.CLIENT_URL || '')
   .split(',')
   .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
-const ALLOWED_ORIGINS = Array.from(new Set([...CANONICAL_PROD_ORIGINS, ...CLIENT_ORIGINS]));
+const ALLOWED_ORIGINS = Array.from(new Set([...CANONICAL_PROD_ORIGINS, ...RENDER_ORIGINS, ...CLIENT_ORIGINS]));
 // Any local dev origin on any port — Vite auto-increments the port when 5173 is busy.
 const DEV_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
@@ -100,6 +108,10 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // ─── Health Check ────────────────────────────────────────────
+// Render's default health probe hits "/", so respond 200 there too.
+app.get('/', (req, res) => {
+  res.json({ status: 'ok', service: 'teyacollections-api' });
+});
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
