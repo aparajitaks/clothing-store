@@ -20,6 +20,8 @@ import OrderConfirmPage     from './pages/OrderConfirm';
 import OrdersPage           from './pages/Orders';
 import OrderDetailPage      from './pages/OrderDetail';
 import AccountPage          from './pages/Account';
+import ForgotPasswordPage   from './pages/ForgotPassword';
+import ResetPasswordPage    from './pages/ResetPassword';
 import CollectionsPage      from './pages/Collections';
 import CollectionDetailPage from './pages/CollectionDetail';
 import GiftsPage            from './pages/Gifts';
@@ -76,6 +78,10 @@ function App() {
           <Route path="/about"                element={<AboutPage />} />
           <Route path="/contact"              element={<ContactPage />} />
           <Route path="/faq"                  element={<FAQPage />} />
+
+          {/* Auth recovery */}
+          <Route path="/forgot-password"      element={<ForgotPasswordPage />} />
+          <Route path="/reset-password"       element={<ResetPasswordPage />} />
 
           {/* Protected user routes */}
           <Route element={<ProtectedRoute />}>

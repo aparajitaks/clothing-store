@@ -18,6 +18,7 @@ const couponRoutes    = require('./routes/coupons');
 const shippingRoutes  = require('./routes/shipping');
 const settingsRoutes  = require('./routes/settings');
 const contactRoutes   = require('./routes/contact');
+const authRoutes      = require('./routes/auth');
 const { errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -120,6 +121,7 @@ app.use('/api/orders/create', orderLimiter);
 app.use('/api/shipping',   shippingRoutes);
 app.use('/api/settings',   settingsRoutes);
 app.use('/api/contact',    contactRoutes);
+app.use('/api/auth',       authRoutes);
 
 // ─── 404 ─────────────────────────────────────────────────────
 app.use((req, res) => {

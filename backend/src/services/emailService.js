@@ -223,6 +223,43 @@ const emailService = {
       html,
     });
   },
+
+  /**
+   * Password Reset Email
+   * `resetUrl` carries the single-use token; it is never logged.
+   */
+  sendPasswordReset: async ({ to, resetUrl, name }) => {
+    const safeName = escapeHtml(name || 'there');
+    // The URL is generated server-side (domain + hex token), so it is safe to inline.
+    const safeUrl = String(resetUrl || '');
+
+    const html = `
+      ${emailHeaderHtml}
+      <h2 style="font-family: Georgia, serif; font-size: 22px; font-weight: 400; color: #111111; margin-top: 0;">Reset Your Password</h2>
+      <p>Hi ${safeName},</p>
+      <p>We received a request to reset the password for your TEYA COLLECTIONS account. Click the button below to choose a new password.</p>
+
+      <div style="text-align: center; margin: 28px 0;">
+        <a href="${safeUrl}" style="background-color: #111111; color: #FFFFFF; padding: 14px 30px; font-size: 14px; letter-spacing: 1px; text-decoration: none; border-radius: 2px; display: inline-block;">Reset Password</a>
+      </div>
+
+      <p style="font-size: 13px; color: #7A6F67;">This link expires in <strong>30 minutes</strong>. If the button doesn't work, copy and paste this URL into your browser:</p>
+      <p style="font-size: 12px; word-break: break-all; margin: 4px 0 0;">
+        <a href="${safeUrl}" style="color: #A88B58;">${safeUrl}</a>
+      </p>
+
+      <div style="background-color: #F9F5F0; padding: 16px; border-radius: 4px; margin-top: 24px; font-size: 13px; color: #7A6F67; line-height: 1.5;">
+        If you did not request a password reset, you can safely ignore this email — your password will remain unchanged.
+      </div>
+      ${emailFooterHtml}
+    `;
+
+    return emailService.send({
+      to,
+      subject: 'Reset Your Password',
+      html,
+    });
+  },
 };
 
 module.exports = emailService;

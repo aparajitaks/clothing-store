@@ -100,6 +100,11 @@ export default function AuthModal() {
     }
   };
 
+  const handleForgotPassword = () => {
+    closeAuth();
+    navigate('/forgot-password');
+  };
+
   return (
     <AnimatePresence>
       {authOpen && (
@@ -217,6 +222,19 @@ export default function AuthModal() {
                   />
                 </div>
               </div>
+
+              {/* Forgot password (login only) */}
+              {authMode === 'login' && (
+                <div className="auth-forgot-row">
+                  <button
+                    type="button"
+                    className="auth-forgot-link"
+                    onClick={handleForgotPassword}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
 
               {/* Confirm Password (Registration only) */}
               {authMode === 'register' && (

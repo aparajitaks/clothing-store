@@ -1,0 +1,272 @@
+/* ============================================================
+   TeyaCollections — Forgot / Reset Password pages
+   Scoped entirely to .auth-page to avoid global collisions.
+   ============================================================ */
+
+.auth-page {
+  min-height: 68vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3xl) var(--space-md);
+  background: var(--color-bg-alt);
+}
+
+.auth-page__card {
+  width: 100%;
+  max-width: 460px;
+  background: #FFFFFF;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 2.5rem;
+  box-shadow: var(--shadow-md);
+}
+
+.auth-page__logo {
+  height: 52px;
+  width: auto;
+  margin: 0 auto 0.75rem;
+  display: block;
+  object-fit: contain;
+}
+
+.auth-page__brand {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #1A1816;
+  display: block;
+  text-align: center;
+  margin-bottom: 1.25rem;
+}
+
+.auth-page__title {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0 0 0.5rem;
+  line-height: 1.2;
+}
+
+.auth-page__desc {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  margin: 0 0 1.75rem;
+}
+
+.auth-page__desc--muted {
+  font-size: 0.82rem;
+  color: var(--color-text-light);
+  margin-top: -1rem;
+}
+
+/* ── Form ─────────────────────────────────────────────────── */
+.auth-page__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.auth-page .auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-page .auth-field__label {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #5A564F;
+}
+
+.auth-page .auth-field__error {
+  font-size: 0.78rem;
+  color: var(--color-error);
+  margin-top: 2px;
+}
+
+/* ── Input wrapper (icon + optional toggle) ───────────────── */
+.auth-page .auth-input-wrapper {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.auth-page .auth-input-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 2;
+  color: var(--color-text-light);
+}
+
+.auth-page .auth-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 16px 0 52px;
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  background: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--color-text);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-page .auth-input--password {
+  padding-right: 46px;
+}
+
+.auth-page .auth-input:focus {
+  outline: none;
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 2px rgba(168, 139, 88, 0.2);
+}
+
+.auth-page .auth-input::placeholder {
+  color: #B0A99E;
+  font-size: 0.875rem;
+}
+
+.auth-page .auth-input-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  padding: 4px;
+  color: var(--color-text-light);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  transition: color 0.2s ease;
+}
+
+.auth-page .auth-input-toggle:hover {
+  color: var(--color-text);
+}
+
+/* ── Submit button ────────────────────────────────────────── */
+.auth-page__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 48px;
+  margin-top: 0.25rem;
+  text-decoration: none;
+}
+
+/* ── Alert ────────────────────────────────────────────────── */
+.auth-page__alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #EFC9C4;
+  background: #FCF3F2;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--color-error);
+}
+
+.auth-page__alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* ── Links ────────────────────────────────────────────────── */
+.auth-page__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 1.5rem;
+  font-size: 0.84rem;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.auth-page__back:hover {
+  color: var(--color-gold);
+}
+
+.auth-page__linkbtn {
+  display: block;
+  margin: 0.75rem auto 0;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.84rem;
+  color: var(--color-gold);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-align: center;
+}
+
+/* ── Success / error state panel ──────────────────────────── */
+.auth-page__state {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.auth-page__state .auth-page__title {
+  margin-top: 0.5rem;
+}
+
+.auth-page__state .auth-page__desc {
+  text-align: center;
+}
+
+.auth-page__state .btn-primary,
+.auth-page__state .auth-page__submit {
+  width: 100%;
+}
+
+.auth-page__state-icon {
+  margin-bottom: 0.5rem;
+}
+
+.auth-page__state-icon--ok {
+  color: var(--color-success);
+}
+
+.auth-page__state-icon--err {
+  color: var(--color-error);
+}
+
+@media (max-width: 480px) {
+  .auth-page {
+    padding: var(--space-xl) var(--space-md);
+  }
+  .auth-page__card {
+    padding: 1.75rem 1.25rem;
+  }
+  .auth-page__title {
+    font-size: 1.5rem;
+  }
+  .auth-page .auth-input {
+    font-size: 16px;
+  }
+}
