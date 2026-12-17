@@ -41,10 +41,18 @@ const BIBA_CATEGORIES = [
   },
 ];
 
+// Seasonal storefront offer: festive tiers run until Christmas (Dec 25),
+// then switch to the New Year "flat 50% off" campaign from Dec 26 onwards.
+function getSeasonalOffer(now = new Date()) {
+  const christmasEnd = new Date(now.getFullYear(), 11, 25, 23, 59, 59, 999);
+  return now > christmasEnd ? 'newyear' : 'festive';
+}
+
 
 export default function HomePage() {
   const [featuredProducts, setFeaturedProducts] = useState(FALLBACK_FEATURED);
   const [loading, setLoading] = useState(true);
+  const seasonalOffer = getSeasonalOffer();
 
   useEffect(() => {
     async function loadFeatured() {
@@ -295,23 +303,41 @@ export default function HomePage() {
 
         {/* ── 7b. SECRET SANTA & BUDGET GIFTING HUB ──────────────── */}
         <section className="biba-section biba-gifting container">
-          <div className="biba-gifting__banner">
+          <div className={`biba-gifting__banner biba-gifting__banner--flash${seasonalOffer === 'newyear' ? ' biba-gifting__banner--newyear' : ''}`}>
+            <span className="biba-gifting__ribbon">
+              {seasonalOffer === 'newyear' ? 'New Year · 50% Off' : 'Ends Christmas · 25 Dec'}
+            </span>
             <div className="biba-gifting__banner-text">
               <span className="biba-section-eyebrow">
-                <Gift size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} /> Festive Gifting &amp; Loyalty Perks
+                <Gift size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                {seasonalOffer === 'newyear' ? 'New Year Celebration' : 'Festive Gifting & Loyalty Perks'}
               </span>
-              <h2 className="biba-section-title" style={{ marginBottom: '0.45rem' }}>
-                Spend More, Save More &amp; Early-Bird January Pass
-              </h2>
-              <p className="biba-gifting__lead">
-                Save <strong>10% on ₹2,000+</strong>, <strong>15% on ₹4,000+</strong>, or{' '}
-                <strong>20% on ₹6,000+</strong> with Secret Santa tiers (<code>SECRETSANTA</code>) — plus every
-                confirmed order unlocks a personal <strong>15% Early-Bird Pass</strong> for January’s new stock drop.
-              </p>
+              {seasonalOffer === 'newyear' ? (
+                <>
+                  <h2 className="biba-section-title" style={{ marginBottom: '0.45rem' }}>
+                    Ring in the New Year — Flat 50% Off
+                  </h2>
+                  <p className="biba-gifting__lead">
+                    From 26 December, welcome the new season with a <strong>flat 50% off</strong> across
+                    festive edits — while stocks last.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="biba-section-title" style={{ marginBottom: '0.45rem' }}>
+                    Spend More, Save More &amp; Early-Bird January Pass
+                  </h2>
+                  <p className="biba-gifting__lead">
+                    Save <strong>10% on ₹2,000+</strong>, <strong>15% on ₹4,000+</strong>, or{' '}
+                    <strong>20% on ₹6,000+</strong> with Secret Santa tiers (<code>SECRETSANTA</code>) — plus every
+                    confirmed order unlocks a personal <strong>15% Early-Bird Pass</strong> for January’s new stock drop.
+                  </p>
+                </>
+              )}
             </div>
             <div className="biba-gifting__banner-cta">
-              <Link to="/gifts" className="biba-btn biba-btn--primary">
-                Gift Cards &amp; Guides <ArrowRight size={16} />
+              <Link to={seasonalOffer === 'newyear' ? '/shop' : '/gifts'} className="biba-btn biba-btn--primary">
+                {seasonalOffer === 'newyear' ? 'Shop New Year Sale' : 'Gift Cards & Guides'} <ArrowRight size={16} />
               </Link>
             </div>
           </div>
