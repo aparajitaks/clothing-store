@@ -1,6 +1,7 @@
 const supabase = require('../config/db');
 const { success, created, notFound, badRequest } = require('../utils/apiResponse');
 const inventoryService = require('../services/inventoryService');
+const notificationService = require('../services/notificationService');
 const { SEED_PRODUCTS } = require('../data/seedData');
 const { localOrders } = require('./orders');
 
@@ -171,6 +172,8 @@ const listOrders = async (req, res, next) => {
   try {
     const { status } = req.query;
 
+    let orders = null;
+
     if (supabase) {
       try {
         let query = supabase
@@ -180,17 +183,30 @@ const listOrders = async (req, res, next) => {
 
         if (status) query = query.eq('status', status);
 
-        const { data, error, count } = await query;
-        if (!error && data && data.length > 0) return success(res, { orders: data, total: count });
+        const { data, error } = await query;
+        if (!error && data && data.length > 0) orders = data;
       } catch (e) {
         // fallback to local
       }
     }
 
-    let orders = [...localOrders];
-    if (status) {
-      orders = orders.filter((o) => o.status === status);
+    if (!orders) {
+      orders = [...localOrders];
+      if (status) orders = orders.filter((o) => o.status === status);
+      orders.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     }
+
+    // Attach owner-notification delivery status per order (email / whatsapp).
+    try {
+      const notifMap = await notificationService.getNotificationsForOrders(
+        orders.map((o) => o.id),
+        { supabase }
+      );
+      orders = orders.map((o) => ({ ...o, notifications: notifMap[o.id] || { email: null, whatsapp: null } }));
+    } catch (e) {
+      // Never let notification lookup break the orders listing.
+    }
+
     return success(res, { orders, total: orders.length });
   } catch (err) {
     next(err);
@@ -241,6 +257,48 @@ const updateOrderStatus = async (req, res, next) => {
     }
 
     return success(res, order || { id, status }, 'Order status updated');
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/admin/orders/:id/notifications */
+const getOrderNotificationStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const notifications = await notificationService.getNotificationStatus(id, { supabase });
+    return success(res, { orderId: id, notifications });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /api/admin/orders/:id/notifications/retry */
+const retryOrderNotification = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    // Reuse the existing order record — retry never creates an order or payment.
+    let order = localOrders.find((o) => o.id === id);
+    if (!order && supabase) {
+      try {
+        const { data } = await supabase
+          .from('orders')
+          .select('*, order_items(*)')
+          .eq('id', id)
+          .single();
+        if (data) order = data;
+      } catch (e) {
+        // quiet
+      }
+    }
+
+    if (!order) return notFound(res, 'Order not found');
+
+    const results = await notificationService.retryOrderNotifications(order, { supabase });
+    const notifications = await notificationService.getNotificationStatus(order.id, { supabase });
+
+    return success(res, { orderId: order.id, results, notifications }, 'Notification retry dispatched');
   } catch (err) {
     next(err);
   }
@@ -352,6 +410,8 @@ module.exports = {
   deleteProduct,
   listOrders,
   updateOrderStatus,
+  getOrderNotificationStatus,
+  retryOrderNotification,
   processReturnRequest,
   getDashboard,
   listReturns,

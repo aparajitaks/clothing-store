@@ -2,6 +2,7 @@ const couponService = require('./couponService');
 const inventoryService = require('./inventoryService');
 const shippingService = require('./shippingService');
 const emailService = require('./emailService');
+const notificationService = require('./notificationService');
 
 /**
  * Resolve recipient email from order record
@@ -162,6 +163,16 @@ const fulfillConfirmedOrder = async (
     order.confirmation_email_sent = true;
     Promise.resolve(emailService.sendOrderConfirmation(order, recipientEmail)).catch((e) =>
       console.warn('Order confirmation email failed (non-fatal):', e.message)
+    );
+  }
+
+  // Owner notification (email + WhatsApp) — idempotent per order/channel so
+  // webhook retries or duplicate verifications never notify twice. Fire-and-
+  // forget so a notification failure can never affect order fulfilment.
+  if (!order.owner_notified) {
+    order.owner_notified = true;
+    Promise.resolve(notificationService.notifyOwnerOfOrder(order, { supabase })).catch((e) =>
+      console.warn('Owner notification dispatch failed (non-fatal):', e.message)
     );
   }
 

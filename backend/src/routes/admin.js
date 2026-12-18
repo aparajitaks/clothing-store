@@ -4,6 +4,7 @@ const { requireAdmin } = require('../middleware/admin');
 const {
   listProducts, createProduct, updateProduct, deleteProduct,
   listOrders, updateOrderStatus, processReturnRequest, getDashboard,
+  getOrderNotificationStatus, retryOrderNotification,
   listReturns, updateReturnStatus,
 } = require('../controllers/admin');
 
@@ -17,6 +18,8 @@ router.patch('/products/:id',             updateProduct);   // alias for stock u
 router.delete('/products/:id',            deleteProduct);
 router.get('/orders',                     listOrders);
 router.put('/orders/:id/status',          updateOrderStatus);
+router.get('/orders/:id/notifications',   getOrderNotificationStatus);
+router.post('/orders/:id/notifications/retry', retryOrderNotification);
 router.put('/orders/:id/return-process',  processReturnRequest);
 
 // Returns management

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Search, Filter, Eye, CheckCircle, Clock } from 'lucide-react';
+import { Search, Filter, Eye, CheckCircle, Clock, Mail, MessageCircle, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../lib/axios';
 import { supabase } from '../../lib/supabase';
@@ -21,6 +21,15 @@ const STATUS_OPTIONS = [
   'returned',
   'refunded',
 ];
+
+const NOTIF_COLORS = {
+  sent: '#1f9d55',
+  failed: '#c0392b',
+  skipped: '#b7791f',
+  pending: '#7A6F67',
+};
+
+const notifColor = (status) => NOTIF_COLORS[status] || '#C4BBB0';
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
@@ -71,6 +80,24 @@ export default function AdminOrders() {
       }
     } catch (err) {
       toast.error('Failed to update order status');
+    }
+  };
+
+  const handleRetryNotifications = async (orderId) => {
+    try {
+      const res = await api.post(`/admin/orders/${orderId}/notifications/retry`);
+      toast.success('Notification retry dispatched');
+      const notifications = res.data?.data?.notifications;
+      if (notifications) {
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, notifications } : o)));
+        if (selectedOrder?.id === orderId) {
+          setSelectedOrder((prev) => ({ ...prev, notifications }));
+        }
+      } else {
+        loadOrders();
+      }
+    } catch (err) {
+      toast.error('Failed to retry notifications');
     }
   };
 
@@ -130,6 +157,7 @@ export default function AdminOrders() {
                 <th>Items</th>
                 <th>Total</th>
                 <th>Fulfillment Status</th>
+                <th>Owner Alerts</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -166,6 +194,16 @@ export default function AdminOrders() {
                       <option value="returned">Returned</option>
                       <option value="refunded">Refunded</option>
                     </select>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <span title={`Email: ${ord.notifications?.email?.status || 'not sent'}`} style={{ display: 'inline-flex' }}>
+                        <Mail size={16} style={{ color: notifColor(ord.notifications?.email?.status) }} />
+                      </span>
+                      <span title={`WhatsApp: ${ord.notifications?.whatsapp?.status || 'not sent'}`} style={{ display: 'inline-flex' }}>
+                        <MessageCircle size={16} style={{ color: notifColor(ord.notifications?.whatsapp?.status) }} />
+                      </span>
+                    </div>
                   </td>
                   <td>
                     <button
@@ -233,6 +271,31 @@ export default function AdminOrders() {
                 <div><span>Subtotal:</span> <span>₹{Number(selectedOrder.subtotal).toLocaleString('en-IN')}</span></div>
                 <div><span>Shipping:</span> <span>₹{Number(selectedOrder.shipping_fee).toLocaleString('en-IN')}</span></div>
                 <div className="total-row"><span>Total:</span> <span>₹{Number(selectedOrder.total).toLocaleString('en-IN')}</span></div>
+              </div>
+
+              <h4>Owner Notifications</h4>
+              <div style={{ fontSize: '0.8rem' }}>
+                {['email', 'whatsapp'].map((channel) => {
+                  const rec = selectedOrder.notifications?.[channel];
+                  return (
+                    <div key={channel} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                      {channel === 'email' ? <Mail size={14} /> : <MessageCircle size={14} />}
+                      <span style={{ textTransform: 'capitalize', minWidth: '72px' }}>{channel}</span>
+                      <span style={{ color: notifColor(rec?.status), fontWeight: 600 }}>
+                        {rec?.status || 'not sent'}
+                      </span>
+                      {rec?.attempts ? <span className="text-muted">· attempts: {rec.attempts}</span> : null}
+                      {rec?.last_error ? <span className="text-muted" title={rec.last_error}>· {rec.last_error}</span> : null}
+                    </div>
+                  );
+                })}
+                <button
+                  onClick={() => handleRetryNotifications(selectedOrder.id)}
+                  className="table-action-btn"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '6px' }}
+                >
+                  <RefreshCw size={14} /> Retry Notifications
+                </button>
               </div>
             </div>
           </div>

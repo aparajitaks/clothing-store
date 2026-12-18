@@ -16,6 +16,26 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+/** ₹ formatting shared by the order templates */
+function formatCurrency(value) {
+  return `₹${Number(value || 0).toLocaleString('en-IN')}`;
+}
+
+/** Human-readable order timestamp in IST (falls back to locale default) */
+function formatDateTime(value) {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) return '—';
+  try {
+    return date.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+  } catch (err) {
+    return date.toLocaleString('en-IN');
+  }
+}
+
 const emailHeaderHtml = `
   <div style="background-color: #F9F5F0; padding: 40px 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-align: center;">
     <div style="max-width: 600px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E5DDD4; border-radius: 4px; overflow: hidden; text-align: left;">
@@ -281,6 +301,128 @@ const emailService = {
     return emailService.send({
       to,
       subject: 'Reset Your Password',
+      html,
+    });
+  },
+
+  /**
+   * Owner Order Notification
+   * Sent to the store owner whenever an order is confirmed (paid or COD).
+   * Recipient is STORE_SETTINGS.owner_email (OWNER_EMAIL env → EMAIL_FROM fallback).
+   */
+  sendOwnerOrderNotification: async (order) => {
+    const ownerEmail = STORE_SETTINGS.owner_email;
+    if (!ownerEmail) {
+      return { success: false, skipped: true, reason: 'OWNER_EMAIL is not configured' };
+    }
+
+    const shortId = String(order?.id || '').substring(0, 8).toUpperCase();
+    const addr = order?.shipping_address || {};
+    const items = Array.isArray(order?.order_items)
+      ? order.order_items
+      : Array.isArray(order?.items)
+        ? order.items
+        : [];
+
+    const paymentMethod = String(order?.payment_method || 'online').toUpperCase();
+    const status = String(order?.status || 'pending');
+    const paidStatuses = ['paid', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered'];
+    const paymentStatus =
+      order?.payment_status ||
+      (paidStatuses.includes(status)
+        ? 'Paid'
+        : paymentMethod === 'COD'
+          ? 'Payable on Delivery'
+          : 'Pending');
+
+    const itemsHtml = items.length
+      ? items
+          .map((item) => {
+            const img = item.product_image
+              ? `<img src="${escapeHtml(item.product_image)}" alt="${escapeHtml(item.product_name || item.name)}" width="56" height="70" style="object-fit: cover; border-radius: 3px; border: 1px solid #E5DDD4;" />`
+              : '';
+            const variantParts = [];
+            if (item.size) variantParts.push(`Size: ${escapeHtml(item.size)}`);
+            if (item.color) variantParts.push(`Colour: ${escapeHtml(item.color)}`);
+            const variant = variantParts.length ? variantParts.join(' · ') : 'Single variant';
+            const unit = Number(item.unit_price || 0);
+            const lineTotal = Number(item.total != null ? item.total : unit * Number(item.quantity || 1));
+            return `
+        <tr>
+          <td style="padding: 12px 8px 12px 0; border-bottom: 1px solid #E5DDD4; vertical-align: top; width: 64px;">${img}</td>
+          <td style="padding: 12px 0; border-bottom: 1px solid #E5DDD4; vertical-align: top;">
+            <strong style="color: #1A1A1A;">${escapeHtml(item.product_name || item.name || 'Item')}</strong><br/>
+            <span style="font-size: 12px; color: #7A6F67;">${variant}</span><br/>
+            <span style="font-size: 12px; color: #7A6F67;">Unit: ${formatCurrency(unit)}</span>
+          </td>
+          <td style="padding: 12px 0; border-bottom: 1px solid #E5DDD4; text-align: center; color: #1A1A1A; vertical-align: top;">${Number(item.quantity || 1)}</td>
+          <td style="padding: 12px 0; border-bottom: 1px solid #E5DDD4; text-align: right; color: #1A1A1A; font-weight: 500; vertical-align: top; white-space: nowrap;">${formatCurrency(lineTotal)}</td>
+        </tr>`;
+          })
+          .join('')
+      : `<tr><td colspan="4" style="padding: 12px 0; color: #7A6F67; font-size: 13px;">No line items recorded.</td></tr>`;
+
+    const addressHtml = [
+      escapeHtml(addr.name || order?.customer_name || '—'),
+      addr.phone ? `Phone: ${escapeHtml(addr.phone)}` : null,
+      escapeHtml(addr.line1 || ''),
+      addr.line2 ? escapeHtml(addr.line2) : null,
+      `${escapeHtml(addr.city || '')}${addr.state ? `, ${escapeHtml(addr.state)}` : ''}${addr.pincode ? ` — ${escapeHtml(addr.pincode)}` : ''}`,
+    ]
+      .filter(Boolean)
+      .join('<br/>');
+
+    const html = `
+      ${emailHeaderHtml}
+      <h2 style="font-family: Georgia, serif; font-size: 22px; font-weight: 400; color: #111111; margin-top: 0;">New Order Received</h2>
+      <p>A new order has been confirmed on TEYA COLLECTIONS and is ready for fulfilment.</p>
+
+      <div style="background-color: #F9F5F0; padding: 16px; border-radius: 4px; margin: 20px 0; font-size: 13px; color: #1A1A1A;">
+        <p style="margin: 0 0 4px;">Order Reference: <strong>#${escapeHtml(shortId)}</strong></p>
+        <p style="margin: 0 0 4px;">Placed: <strong>${escapeHtml(formatDateTime(order?.created_at))}</strong></p>
+        <p style="margin: 0 0 4px;">Payment Method: <strong>${escapeHtml(paymentMethod)}</strong></p>
+        <p style="margin: 0 0 4px;">Payment Status: <strong>${escapeHtml(paymentStatus)}</strong></p>
+        <p style="margin: 0;">Order Status: <strong>${escapeHtml(status.toUpperCase())}</strong></p>
+      </div>
+
+      <h3 style="font-family: Georgia, serif; font-size: 16px; font-weight: 400; color: #111111; margin: 20px 0 8px;">Customer</h3>
+      <div style="background-color: #F9F5F0; padding: 16px; border-radius: 4px; font-size: 13px; color: #1A1A1A;">
+        <p style="margin: 0 0 4px;"><strong>${escapeHtml(order?.customer_name || addr.name || '—')}</strong></p>
+        <p style="margin: 0 0 4px;">Email: ${escapeHtml(order?.customer_email || addr.email || '—')}</p>
+        <p style="margin: 0;">Phone: ${escapeHtml(addr.phone || '—')}</p>
+      </div>
+
+      <h3 style="font-family: Georgia, serif; font-size: 16px; font-weight: 400; color: #111111; margin: 20px 0 8px;">Delivery Address</h3>
+      <div style="background-color: #F9F5F0; padding: 16px; border-radius: 4px; font-size: 13px; color: #1A1A1A; line-height: 1.6;">
+        ${addressHtml}
+      </div>
+
+      <table style="width: 100%; border-collapse: collapse; margin: 24px 0;">
+        <thead>
+          <tr style="text-align: left; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #7A6F67; border-bottom: 1px solid #1A1A1A;">
+            <th style="padding-bottom: 8px;"></th>
+            <th style="padding-bottom: 8px;">Item</th>
+            <th style="padding-bottom: 8px; text-align: center;">Qty</th>
+            <th style="padding-bottom: 8px; text-align: right;">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemsHtml}
+        </tbody>
+      </table>
+
+      <div style="text-align: right; margin-top: 16px; font-size: 14px;">
+        <p style="margin: 4px 0; color: #7A6F67;">Subtotal: <strong style="color: #1A1A1A;">${formatCurrency(order?.subtotal)}</strong></p>
+        ${Number(order?.discount || 0) > 0 ? `<p style="margin: 4px 0; color: #27AE60;">Discount${order?.coupon_code ? ` (${escapeHtml(order.coupon_code)})` : ''}: <strong>-${formatCurrency(order.discount)}</strong></p>` : ''}
+        <p style="margin: 4px 0; color: #7A6F67;">Shipping: <strong style="color: #1A1A1A;">${Number(order?.shipping_fee || 0) === 0 ? 'Complimentary' : formatCurrency(order.shipping_fee)}</strong></p>
+        <p style="margin: 12px 0 0; font-size: 18px; font-family: Georgia, serif; color: #111111;">Amount Payable: <strong style="color: #C9A96E;">${formatCurrency(order?.total)}</strong></p>
+      </div>
+      ${emailFooterHtml}
+    `;
+
+    return emailService.send({
+      to: ownerEmail,
+      subject: `New Order Received – Teya Collections | #${shortId}`,
       html,
     });
   },

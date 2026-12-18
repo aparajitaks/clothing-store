@@ -48,9 +48,20 @@ jest.mock('../config/db', () => {
 
 const app = require('../index');
 const supabase = require('../config/db');
+const notificationService = require('../services/notificationService');
 
 const authHeaders  = (tok) => ({ Authorization: `Bearer ${tok}` });
 const userAuth     = authHeaders('valid-user-token');
+
+// Order-flow tests below exercise fulfilment, which now also fires owner
+// notifications. Default to a stubbed notification dispatch so those tests do
+// not perform real (async) email/WhatsApp delivery. The dedicated
+// "Owner Order Notification System" suite restores mocks to test the real code.
+beforeEach(() => {
+  jest
+    .spyOn(notificationService, 'notifyOwnerOfOrder')
+    .mockResolvedValue({ email: { status: 'sent' }, whatsapp: { status: 'skipped' } });
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('Health Check', () => {
@@ -1129,5 +1140,346 @@ describe('Early-Bird Pass, Secret Santa Tiers, Gift Cards & Budget Collections',
     expect(prods.length).toBe(1);
     expect(prods[0].slug).toBe('scarlet-red-kashmiri-embroidered-kurta-set');
     expect(prods[0].images[0].url).toBe('/products/scarlet-red-kashmiri-embroidered-kurta-set/front.jpg');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe('Owner Order Notification System', () => {
+  const crypto = require('crypto');
+  const razorpayConfig = require('../config/razorpay');
+  const emailService = require('../services/emailService');
+  const notificationService = require('../services/notificationService');
+  const { whatsappProvider } = require('../services/providers/whatsappProvider');
+  const inventoryService = require('../services/inventoryService');
+  const { STORE_SETTINGS } = require('../data/seedData');
+  const { localOrders } = require('../controllers/orders');
+
+  const validAddress = {
+    name: 'Riya Kapoor',
+    phone: '9812345678',
+    line1: '9 Marine Drive',
+    city: 'Mumbai',
+    state: 'Maharashtra',
+    pincode: '400001',
+    email: 'riya@example.com',
+  };
+
+  const firstProduct = inventoryService.getProducts()[0];
+  const validItem = {
+    productId: firstProduct.id,
+    size: firstProduct.variants?.[0]?.size || 'M',
+    color: firstProduct.variants?.[0]?.color || 'Rust Orange',
+    quantity: 1,
+  };
+
+  const ENV_KEYS = [
+    'WHATSAPP_ACCESS_TOKEN',
+    'WHATSAPP_PHONE_NUMBER_ID',
+    'WHATSAPP_BUSINESS_ACCOUNT_ID',
+    'OWNER_WHATSAPP_NUMBER',
+    'WHATSAPP_TEMPLATE_NAME',
+  ];
+  const savedEnv = {};
+  ENV_KEYS.forEach((k) => { savedEnv[k] = process.env[k]; });
+  const savedOwnerEmail = STORE_SETTINGS.owner_email;
+  const originalFetch = global.fetch;
+
+  const buildOrder = (overrides = {}) => ({
+    id: `TK-${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
+    created_at: new Date().toISOString(),
+    customer_name: 'Riya Kapoor',
+    customer_email: 'riya@example.com',
+    shipping_address: { ...validAddress },
+    payment_method: 'cod',
+    status: 'processing',
+    subtotal: 1784,
+    discount: 0,
+    shipping_fee: 0,
+    total: 1784,
+    order_items: [
+      { product_name: 'Rust Embroidered Kurta Set', product_image: '/products/x/front.jpg', size: 'M', color: 'Rust Orange', quantity: 1, unit_price: 1784, total: 1784 },
+    ],
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    // Drop the file-level default stub so this suite can exercise the real
+    // notificationService.notifyOwnerOfOrder implementation (idempotency, retry).
+    // Individual tests re-spy notifyOwnerOfOrder where they assert call counts.
+    jest.restoreAllMocks();
+
+    supabase.from.mockImplementation(() => ({
+      select: jest.fn().mockReturnThis(),
+      insert: jest.fn().mockReturnThis(),
+      update: jest.fn().mockReturnThis(),
+      upsert: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      neq: jest.fn().mockReturnThis(),
+      in: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      single: jest.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } }),
+      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+      then: jest.fn((cb) => cb({ data: null, error: null, count: 0 })),
+    }));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    ENV_KEYS.forEach((k) => {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    });
+    STORE_SETTINGS.owner_email = savedOwnerEmail;
+    global.fetch = originalFetch;
+  });
+
+  // ── 1. Owner email template ───────────────────────────────────────────────
+  test('sendOwnerOrderNotification dispatches a full order email to the owner', async () => {
+    const sendSpy = jest.spyOn(emailService, 'send').mockResolvedValue({ success: true, messageId: 'msg_1' });
+    const order = buildOrder({ id: 'TK-ABCD1234' });
+
+    const res = await emailService.sendOwnerOrderNotification(order);
+
+    expect(res.success).toBe(true);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    const payload = sendSpy.mock.calls[0][0];
+    expect(payload.to).toBe(STORE_SETTINGS.owner_email);
+    expect(payload.subject).toBe('New Order Received – Teya Collections | #TK-ABCD1');
+    expect(payload.html).toContain('Rust Embroidered Kurta Set');
+    expect(payload.html).toContain('Size: M');
+    expect(payload.html).toContain('Riya Kapoor');
+    expect(payload.html).toContain('Marine Drive');
+  });
+
+  // ── 5. Missing owner email ────────────────────────────────────────────────
+  test('owner email is skipped gracefully when OWNER_EMAIL is not configured', async () => {
+    STORE_SETTINGS.owner_email = '';
+    const sendSpy = jest.spyOn(emailService, 'send').mockResolvedValue({ success: true });
+
+    const res = await emailService.sendOwnerOrderNotification(buildOrder());
+
+    expect(res).toMatchObject({ success: false, skipped: true });
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  // ── 6. Missing WhatsApp credentials ───────────────────────────────────────
+  test('WhatsApp provider skips gracefully when credentials are missing', async () => {
+    delete process.env.WHATSAPP_ACCESS_TOKEN;
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    delete process.env.OWNER_WHATSAPP_NUMBER;
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock;
+
+    const res = await whatsappProvider.send({ orderRef: 'TK-1', customerName: 'A', amountLabel: '₹1', paymentMethod: 'COD' });
+
+    expect(res).toMatchObject({ success: false, skipped: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // ── WhatsApp configured delivery ──────────────────────────────────────────
+  test('WhatsApp provider posts an approved template when configured', async () => {
+    process.env.WHATSAPP_ACCESS_TOKEN = 'test-token-123';
+    process.env.WHATSAPP_PHONE_NUMBER_ID = '1234567890';
+    process.env.OWNER_WHATSAPP_NUMBER = '+91 98765 43210';
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ messages: [{ id: 'wamid.TEST' }] }),
+    });
+    global.fetch = fetchMock;
+
+    const res = await whatsappProvider.send({ orderRef: 'TK-ABC123', customerName: 'Riya', amountLabel: '₹1,784', paymentMethod: 'COD' });
+
+    expect(res).toMatchObject({ success: true, messageId: 'wamid.TEST' });
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(url).toContain('/1234567890/messages');
+    expect(opts.headers.Authorization).toBe('Bearer test-token-123');
+    const body = JSON.parse(opts.body);
+    expect(body.to).toBe('919876543210');
+    expect(body.template.name).toBe('new_order_alert');
+    expect(body.template.components[0].parameters.map((p) => p.text)).toEqual(['TK-ABC123', 'Riya', '₹1,784', 'COD']);
+  });
+
+  // ── 8. WhatsApp failure + retry ───────────────────────────────────────────
+  test('WhatsApp provider retries on server errors then succeeds', async () => {
+    process.env.WHATSAPP_ACCESS_TOKEN = 'test-token-123';
+    process.env.WHATSAPP_PHONE_NUMBER_ID = '1234567890';
+    process.env.OWNER_WHATSAPP_NUMBER = '919876543210';
+    const fetchMock = jest.fn()
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ error: { message: 'server error' } }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ messages: [{ id: 'wamid.OK' }] }) });
+    global.fetch = fetchMock;
+
+    const res = await whatsappProvider.send({ orderRef: 'A', customerName: 'B', amountLabel: '₹1', paymentMethod: 'COD' });
+
+    expect(res.success).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('WhatsApp provider does not retry on 4xx client errors', async () => {
+    process.env.WHATSAPP_ACCESS_TOKEN = 'test-token-123';
+    process.env.WHATSAPP_PHONE_NUMBER_ID = '1234567890';
+    process.env.OWNER_WHATSAPP_NUMBER = '919876543210';
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { message: 'Invalid template' } }),
+    });
+    global.fetch = fetchMock;
+
+    const res = await whatsappProvider.send({ orderRef: 'A', customerName: 'B', amountLabel: '₹1', paymentMethod: 'COD' });
+
+    expect(res.success).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // ── 3/4. Idempotency ──────────────────────────────────────────────────────
+  test('notifyOwnerOfOrder is idempotent per channel (no duplicate owner email)', async () => {
+    const sendSpy = jest.spyOn(emailService, 'send').mockResolvedValue({ success: true, messageId: 'm1' });
+    const order = buildOrder();
+
+    const first = await notificationService.notifyOwnerOfOrder(order, { supabase: null });
+    expect(first.email.status).toBe('sent');
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+
+    const second = await notificationService.notifyOwnerOfOrder(order, { supabase: null });
+    expect(second.email).toMatchObject({ status: 'sent', idempotent: true });
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  // ── 7. Email provider failure + retry ─────────────────────────────────────
+  test('failed email notification is recorded and can be retried to success', async () => {
+    const sendSpy = jest.spyOn(emailService, 'send').mockRejectedValueOnce(new Error('SMTP down'));
+    sendSpy.mockResolvedValue({ success: true, messageId: 'm2' });
+    const order = buildOrder();
+
+    const failed = await notificationService.notifyOwnerOfOrder(order, { supabase: null });
+    expect(failed.email.status).toBe('failed');
+    expect(failed.email.error).toMatch(/SMTP down/);
+
+    const retried = await notificationService.retryOrderNotifications(order, { supabase: null });
+    expect(retried.email.status).toBe('sent');
+    expect(sendSpy).toHaveBeenCalledTimes(2);
+  });
+
+  // ── 2. COD purchase triggers owner notification ───────────────────────────
+  test('COD order confirmation triggers owner notification exactly once', async () => {
+    const notifySpy = jest.spyOn(notificationService, 'notifyOwnerOfOrder').mockResolvedValue({ email: { status: 'sent' } });
+
+    const res = await request(app)
+      .post('/api/orders/create')
+      .set(userAuth)
+      .send({ items: [validItem], shippingAddress: validAddress, paymentMethod: 'cod' });
+
+    expect(res.status).toBe(201);
+    expect(notifySpy).toHaveBeenCalledTimes(1);
+  });
+
+  // ── 10. Guest checkout notifies the owner ─────────────────────────────────
+  test('guest COD checkout still notifies the owner', async () => {
+    const notifySpy = jest.spyOn(notificationService, 'notifyOwnerOfOrder').mockResolvedValue({ email: { status: 'sent' } });
+
+    const res = await request(app)
+      .post('/api/orders/create')
+      .send({
+        items: [validItem],
+        shippingAddress: { ...validAddress, email: 'guest@example.com' },
+        paymentMethod: 'cod',
+      });
+
+    expect(res.status).toBe(201);
+    expect(notifySpy).toHaveBeenCalledTimes(1);
+  });
+
+  // ── Reliability: notification failure must not fail the order ─────────────
+  test('owner notification failure never fails the order', async () => {
+    jest.spyOn(notificationService, 'notifyOwnerOfOrder').mockRejectedValue(new Error('boom'));
+
+    const res = await request(app)
+      .post('/api/orders/create')
+      .set(userAuth)
+      .send({ items: [validItem], shippingAddress: validAddress, paymentMethod: 'cod' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+  });
+
+  // ── 1/4. Razorpay verify → notify once; duplicate verify → no duplicate ────
+  test('Razorpay verification notifies the owner once and re-verify does not duplicate', async () => {
+    const fakeRzpOrderId = `order_n_${Date.now()}`;
+    const fakePaymentId = `pay_n_${Date.now()}`;
+
+    jest.spyOn(razorpayConfig, 'getClient').mockReturnValue({
+      orders: {
+        create: jest.fn().mockResolvedValue({
+          id: fakeRzpOrderId,
+          amount: Math.round(firstProduct.price * 100),
+          currency: 'INR',
+          status: 'created',
+        }),
+      },
+    });
+
+    const notifySpy = jest.spyOn(notificationService, 'notifyOwnerOfOrder').mockResolvedValue({ email: { status: 'sent' } });
+
+    const createRes = await request(app)
+      .post('/api/orders/create')
+      .set(userAuth)
+      .send({ items: [validItem], shippingAddress: validAddress });
+    expect(createRes.status).toBe(201);
+    expect(notifySpy).toHaveBeenCalledTimes(0);
+
+    const signature = crypto
+      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+      .update(`${fakeRzpOrderId}|${fakePaymentId}`)
+      .digest('hex');
+
+    const verifyRes = await request(app)
+      .post('/api/orders/verify')
+      .set(userAuth)
+      .send({ razorpay_order_id: fakeRzpOrderId, razorpay_payment_id: fakePaymentId, razorpay_signature: signature });
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.data.status).toBe('paid');
+    expect(notifySpy).toHaveBeenCalledTimes(1);
+
+    const repeat = await request(app)
+      .post('/api/orders/verify')
+      .set(userAuth)
+      .send({ razorpay_order_id: fakeRzpOrderId, razorpay_payment_id: fakePaymentId, razorpay_signature: signature });
+    expect(repeat.status).toBe(200);
+    expect(notifySpy).toHaveBeenCalledTimes(1);
+  });
+
+  // ── 9. Admin manual retry (does not create an order) ──────────────────────
+  test('admin notification retry reuses the order and does not create a new one', async () => {
+    const orderId = `TK-RETRY-${Date.now().toString(36).toUpperCase()}`;
+    localOrders.unshift({ id: orderId, status: 'processing', total: 100, shipping_address: validAddress, order_items: [], payment_method: 'cod' });
+    const before = localOrders.length;
+
+    supabase.from.mockImplementation(() => ({
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      single: jest.fn().mockResolvedValue({ data: { role: 'admin' }, error: null }),
+    }));
+
+    const sendOwnerSpy = jest.spyOn(emailService, 'sendOwnerOrderNotification')
+      .mockResolvedValue({ success: true, messageId: 'msg_admin' });
+
+    const res = await request(app)
+      .post(`/api/admin/orders/${orderId}/notifications/retry`)
+      .set(authHeaders('valid-admin-token'));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveProperty('notifications');
+    expect(sendOwnerSpy).toHaveBeenCalledTimes(1);
+    expect(localOrders.length).toBe(before);
+
+    localOrders.shift();
+  });
+
+  test('admin notification retry is rejected without an admin token', async () => {
+    const res = await request(app).post('/api/admin/orders/anything/notifications/retry');
+    expect(res.status).toBe(401);
   });
 });
